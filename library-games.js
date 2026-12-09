@@ -181,6 +181,15 @@ export const LIBRARY_GAMES = [
     category: 'Quiz',
     description: `Answer nine questions to walk the tightrope. Three wrong and you're gone.`,
     source: 'https://www.britannica.com/quiz/tightrope'
+  },
+  {
+    id: 'boreen',
+    name: 'Boreen',
+    url: 'https://boreen.co.uk/',
+    category: 'Quiz',
+    description: 'Give unusual correct answers to seven daily trivia questions to travel further across England.',
+    source: 'https://boreen.co.uk/how-to-play',
+    checkedOn: '2026-12-09'
   }
 ].map(game => ({
   cadence: 'New puzzle daily',

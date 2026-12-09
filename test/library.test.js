@@ -77,7 +77,8 @@ test('category choices come from the catalogue, with All categories kept first',
     assert.deepEqual(options.slice(1).map((option) => option.value),
         [...new Set(LIBRARY_GAMES.map((game) => game.category))]);
     assert.ok(options.slice(1).every((option) => option.tag === 'option'));
-    assert.equal(filterLibrary('', 'Quiz').length, 2);
+    assert.deepEqual(filterLibrary('Boreen', 'Quiz').map((game) => game.id), ['boreen']);
+    assert.ok(!DEFAULT_GAMES.some((game) => game.id === 'boreen'));
 });
 
 test('one membership rule matches IDs and equivalent links, including muted puzzles', () => {

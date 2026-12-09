@@ -1,4 +1,4 @@
-import { LIBRARY_GAMES } from './library-games.js?v=4';
+import { LIBRARY_GAMES } from './library-games.js?v=5';
 
 export function puzzleUrlKey(value) {
     try {
