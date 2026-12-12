@@ -153,8 +153,8 @@ test('deleting the final puzzle leaves an empty list after reload and restores o
     assert.equal(app.state().removedGames.length, 1);
     app.context.loadData();
     assert.equal(app.state().games.length, 0);
-    await app.context.restoreRemovedGame({ stopPropagation() {} }, 'wordle');
-    await app.context.restoreRemovedGame({ stopPropagation() {} }, 'wordle');
+    await app.context.restoreRemovedGame({ stopPropagation() {} }, app.state().removedGames[0]);
+    await app.context.restoreRemovedGame({ stopPropagation() {} }, app.state().removedGames[0]);
     assert.equal(app.state().games.length, 1);
     assert.equal(app.state().removedGames.length, 0);
 });
@@ -178,9 +178,14 @@ test('restoring a puzzle already active does not create a duplicate ID', async (
     const app = dashboard();
     app.context.loadData();
     app.state().removedGames.push({ ...app.state().games[0], removedAt: Date.now() });
-    await app.context.restoreRemovedGame({ stopPropagation() {} }, 'wordle');
+    await app.context.restoreRemovedGame({ stopPropagation() {} }, app.state().removedGames[0]);
     assert.equal(app.state().games.length, 1);
-    assert.equal(app.state().removedGames.length, 0);
+    assert.equal(app.state().removedGames.length, 1);
+    assert.match(app.fields['bin-status'].textContent, /already in your list/);
+    assert.equal(app.storage.writes, 0);
+    await app.context.saveData();
+    app.context.loadData();
+    assert.equal(app.state().removedGames.length, 1);
 });
 
 test('distant mute dates wait at most one day and return when the date arrives', async () => {
@@ -232,10 +237,12 @@ test('empty-list backups round-trip; invalid backups never replace the saved lis
     for (const backup of [
         { version: 1, games: [] },
         { version: 99, games: [] },
+        { version: 1, games: [{ ...custom, mutedUntil: 8640000000000001 }] },
         { version: 1, games: [{ id: 'invalid' }] },
         { version: 1, games: [custom, { id: 'invalid' }] },
         { version: 1, games: [custom, { ...custom, url: 'javascript:alert(1)' }] },
         { version: 1, games: [custom, { ...custom, name: 'Duplicate ID' }] },
+        { version: 1, games: [{ ...custom, url: 'https://name:password@example.com/' }] },
         null
     ]) {
         const app = dashboard();
@@ -500,4 +507,35 @@ test('the date refreshes at local midnight before a later puzzle reset', () => {
     now = '2026-06-10T23:00:00Z';
     app.context.scheduleResetCheck();
     assert.equal(app.timers.at(-1).delay, 4 * 3600000 + 250);
+});
+
+test('a muted equivalent link leaves the customised Bin entry available after reload', async () => {
+    const app = dashboard();
+    app.context.loadData();
+    const game = app.state().games[0];
+    game.mutedUntil = Date.now() + 86400000;
+    const removed = { ...game, name: 'Original name', id: 'original', removedAt: Date.now() };
+    app.state().removedGames.push(removed);
+    await app.context.saveData();
+    await app.context.restoreRemovedGame({ stopPropagation() {} }, removed);
+    app.context.loadData();
+    assert.equal(app.state().removedGames[0].name, removed.name);
+    assert.equal(app.state().removedGames[0].mutedUntil, game.mutedUntil);
+    assert.equal(app.state().games.length, 1);
+});
+
+test('the earliest return date rolls into tomorrow and invalid dates cannot mute a puzzle', async () => {
+    const app = dashboard();
+    app.context.loadData();
+    assert.equal(app.context.earliestReturnDate(new Date(2026, 11, 31, 23, 59)), '2027-01-01');
+    assert.equal(app.context.earliestReturnDate(new Date(2028, 1, 28)), '2028-02-29');
+    app.context.window.selectGame('wordle');
+    const input = app.context.document.getElementById('edit-game-return-date');
+    input.value = '2001-01-01';
+    input.reportValidity = () => input.value >= input.min;
+    await app.context.savePuzzleMute();
+    assert.equal(app.storage.writes, 0);
+    input.value = input.min;
+    await app.context.savePuzzleMute();
+    assert.ok(app.state().games[0].mutedUntil > Date.now());
 });

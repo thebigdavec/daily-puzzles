@@ -1,0 +1,26 @@
+name: Check puzzle links
+
+on:
+  schedule:
+    - cron: '23 8 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check published puzzles
+        timeout-minutes: 12
+        run: python3 backend/check_links.py
+      - name: Email the owner if any links need review
+        if: failure()
+        env:
+          PUZZLES_ALERT_TOKEN: ${{ secrets.PUZZLES_ALERT_TOKEN }}
+        run: python3 backend/check_links.py --notify

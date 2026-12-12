@@ -45,8 +45,11 @@
     </script>
 
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="main.css?v=35">
+    <link rel="stylesheet" href="main.css?v=36">
     <link rel="stylesheet" href="library.css?v=5">
+    <link rel="manifest" href="app.webmanifest">
+    <link rel="apple-touch-icon" href="icons/daily-180.png">
+    <meta name="theme-color" content="#172554">
 </head>
 
 <body class="app">
@@ -97,6 +100,32 @@
         </div>
         <p id="storage-status" class="library-copy" role="alert" hidden></p>
         <p id="dashboard-status" class="dashboard-status" role="status" aria-live="polite" aria-atomic="true"></p>
+
+        <div class="undo-reset" id="undo-reset" hidden>
+            <span role="status">Visits reset</span>
+            <button type="button" class="btn btn-secondary" id="undo-button">Undo</button>
+        </div>
+
+        <dialog id="list-dialog" class="puzzle-dialog" aria-labelledby="list-title">
+            <div class="dialog-panel">
+                <div class="menu-header">
+                    <h2 class="menu-title" id="list-title">Share my list</h2>
+                    <button class="close-control" type="button" onclick="this.closest('dialog').close()" aria-label="Close list">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                            <path d="M6 6l12 12M6 18 18 6"></path>
+                        </svg>
+                    </button>
+                </div>
+                <div class="menu-content">
+                    <p class="settings-defaults-copy" id="list-copy"></p>
+                    <div id="list-choices"></div>
+                    <p id="list-feedback" class="settings-defaults-copy" role="status"></p>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-primary btn-block" type="button" id="list-submit">Share link</button>
+                </div>
+            </div>
+        </dialog>
 
         <!-- Manage Puzzles Form -->
         <dialog id="add-menu" class="puzzle-dialog" aria-labelledby="add-puzzle-title">
@@ -210,6 +239,12 @@
                                 </button>
                             </div>
                         </div>
+                        <button id="share-list" type="button" class="btn btn-secondary btn-block settings-list-action">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 15V3m-4 4 4-4 4 4M5 11v9h14v-9"></path>
+                            </svg>
+                            Share my list
+                        </button>
                     </div>
                 </div>
             </div>
@@ -338,6 +373,7 @@
                 <h2 class="recently-removed-title">Bin</h2>
                 <p class="recently-removed-subtitle">Restore a puzzle within 7 days, or remove it immediately.</p>
             </div>
+            <p id="bin-status" class="library-copy" role="status" hidden></p>
             <ul id="recently-removed-list" class="recently-removed-list"></ul>
         </section>
 
@@ -348,8 +384,8 @@
         </footer>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
-    <script type="module" src="script.js?v=50"></script>
+    <script src="vendor/Sortable-1.15.0.min.js"></script>
+    <script type="module" src="script.js?v=54"></script>
 </body>
 
 </html>

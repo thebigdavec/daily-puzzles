@@ -5,10 +5,10 @@ export function decide(input, rows, base, random, now) {
     const success = (data = {}, row, email) => ({ reply: { ok: true, ...data }, row, email });
     const clean = (value, max) => typeof value === 'string' && value.length <= max ? value.trim() : '';
     function key(url) {
-        const parts = /^https?:\/\/(?:www\.)?([a-z0-9.-]+\.[a-z]{2,})(?::(\d+))?(\/[^?#]*)?(\?[^#]*)?(?:#.*)?$/i.exec(url);
+        const parts = /^https?:\/\/(?:www\.)?([a-z0-9.-]+\.[a-z]{2,})(?::(\d+))?(\/[^?#]*)?(\?[^#]*)?(#.*)?$/i.exec(url);
         if (!parts || /[\s\\]/.test(url) || Number(parts[2]) > 65535) return '';
         return parts[1].toLowerCase() + (parts[2] ? ':' + parts[2] : '') +
-            (parts[3] || '').replace(/\/(?:index\.html)?$/, '') + (parts[4] || '');
+            (parts[3] || '').replace(/\/(?:index\.html)?$/, '') + (parts[4] || '') + (parts[5] === '#' ? '' : parts[5] || '');
     }
 
     const games = new Map(base.map(game => [game.id, game]));
@@ -55,10 +55,17 @@ export function decide(input, rows, base, random, now) {
     }
     const item = pending.find(row => admin ? row.id === id : row.token === token && row.expires > now);
     if (!/^[a-f0-9]{64}$/.test(token || '') || (!admin && !item)) return fail(expired);
+    const revisions = new Map(rows.filter(row => row.type === 'published').map(row => [row.id, row.revision]));
+    const version = id => revisions.get(id) || 'original';
     if (action === 'review') {
         const queue = (admin ? pending : [item]).map(({ id, name, url, notes }) => ({ id, name, url, notes }));
-        return success({ admin: !!admin, pending: queue, games: catalogue });
+        return success({ admin: !!admin, pending: queue, games: admin ? catalogue.map(game => ({ ...game, revision: version(game.id) })) : catalogue });
     }
+    if (admin && id && ['publish', 'remove'].includes(action)) {
+        const expected = item ? 'pending' : version(id);
+        if (input.revision !== expected) return fail('This puzzle changed. Reload the page before editing it again.');
+    }
+    const submitted = rows.find(row => row.id === id)?.submitted;
     if (action === 'reject' && item) {
         return success({}, { id: item.id, type: 'rejected', submitted: item.submitted });
     }
@@ -66,7 +73,7 @@ export function decide(input, rows, base, random, now) {
         if (games.size === 1 || (games.get(id).defaultOrder && catalogue.filter(g => g.defaultOrder).length === 1)) {
             return fail('Keep at least one default puzzle.');
         }
-        return success({}, { id, type: 'removed' });
+        return success({}, { id, type: 'removed', submitted });
     }
     if (action !== 'publish' || (id && !item && !(admin && games.has(id)))) return fail(expired);
     const category = clean(input.category, 40);
@@ -87,5 +94,5 @@ export function decide(input, rows, base, random, now) {
     } else if (!catalogue.some(g => g.id !== gameId && g.defaultOrder)) {
         return fail('Keep at least one default puzzle.');
     }
-    return success({}, { id: gameId, type: 'published', game, submitted: item?.submitted });
+    return success({}, { id: gameId, type: 'published', game, revision: newId, submitted: item?.submitted ?? submitted });
 }

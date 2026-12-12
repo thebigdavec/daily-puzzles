@@ -1,4 +1,4 @@
-import { puzzleUrlKey } from './library.js?v=10';
+import { puzzleUrlKey } from './library.js?v=15';
 import { request } from './suggestions.js';
 
 const $ = id => document.getElementById(id);
@@ -15,7 +15,7 @@ function updateLink() {
 }
 
 function edit(game, pending = false) {
-    current = { id: game.id, pending };
+    current = { id: game.id, pending, revision: pending ? 'pending' : game.revision };
     form.reset();
     for (const field of ['name', 'url', 'category', 'description', 'cadence']) {
         if (game[field]) form.elements[field].value = game[field];
@@ -34,7 +34,7 @@ function edit(game, pending = false) {
     form.scrollIntoView();
 }
 
-async function load() {
+async function load(savedMessage = '') {
     if (!token) {
         $('result').textContent = 'Only Dave can manage the public library. A private link will go to the owner’s inbox.';
         $('login').hidden = false;
@@ -48,7 +48,8 @@ async function load() {
         for (const category of new Set(data.games.map(game => game.category))) {
             $('categories').append(new Option(category));
         }
-        $('result').textContent = 'Changes are public. Existing personal lists stay unchanged.';
+        $('retry').hidden = true;
+        $('result').textContent = savedMessage || 'Changes are public. Existing personal lists stay unchanged.';
         if (!admin) return edit(data.pending[0], true);
         $('queue').replaceChildren();
         if (!data.pending.length) $('queue').textContent = 'No puzzles awaiting review.';
@@ -69,7 +70,12 @@ async function load() {
             else form.hidden = true;
         };
     } catch (error) {
-        $('result').textContent = error.message;
+        $('admin').hidden = true;
+        $('result').textContent = savedMessage
+            ? savedMessage + ' The Library could not refresh. ' + error.message
+            : error.message;
+        $('retry').hidden = false;
+        $('retry').onclick = () => load(savedMessage);
         $('login').hidden = false;
     }
 }
@@ -91,11 +97,13 @@ async function save(action, fields, message) {
     controls.forEach(control => control.disabled = true);
     $('feedback').textContent = 'Saving…';
     try {
-        await request(action, { token, id: current.id, ...fields });
+        await request(action, { token, id: current.id, revision: current.revision, ...fields });
         form.hidden = true;
-        if (admin) await load();
-        else history.replaceState(null, '', location.pathname);
-        $('result').textContent = message;
+        if (admin) await load(message);
+        else {
+            history.replaceState(null, '', location.pathname);
+            $('result').textContent = message;
+        }
         $('result').scrollIntoView();
     } catch (error) {
         $('feedback').textContent = error.message;

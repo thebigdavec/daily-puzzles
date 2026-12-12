@@ -7,7 +7,7 @@
     <meta name="robots" content="noindex">
     <title>Review puzzle · Daily Puzzles</title>
     <link rel="icon" href="favicon.svg">
-    <link rel="stylesheet" href="main.css?v=35">
+    <link rel="stylesheet" href="main.css?v=36">
     <link rel="stylesheet" href="library.css?v=4">
 </head>
 <body class="app">
@@ -15,6 +15,7 @@
         <a class="library-link" href="./">← Daily Puzzles</a>
         <h1 class="app-title">Library admin</h1>
         <p id="result" role="status">Loading suggestion…</p>
+        <button id="retry" class="btn btn-secondary" hidden>Retry refresh</button>
         <button id="login" class="btn btn-primary" hidden>Email me a sign-in link</button>
         <section id="admin" hidden>
             <h2>Pending suggestions</h2>
@@ -68,6 +69,6 @@
             <p id="feedback" role="status"></p>
         </form>
     </main>
-    <script type="module" src="review.js?v=2"></script>
+    <script type="module" src="review.js?v=5"></script>
 </body>
 </html>

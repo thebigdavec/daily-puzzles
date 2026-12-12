@@ -1,4 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('vendor/Manrope.ttf') format('truetype');
+}
 
 :root {
   color-scheme: light dark;
@@ -1038,4 +1044,78 @@ hr {
 
 #reset-time-zone-name {
   overflow-wrap: anywhere;
+}
+
+#open-library.has-new {
+  position: relative;
+}
+
+#open-library.has-new::after {
+  content: "";
+  position: absolute;
+  top: 0.3rem;
+  right: 0.3rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--success-color);
+}
+
+.undo-reset:not([hidden]) {
+  position: fixed;
+  z-index: 100;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  white-space: nowrap;
+  padding: 0.4rem 0.4rem 0.4rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--border-color);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
+  font-weight: 700;
+}
+
+#list-choices label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block: 0.65rem;
+  border-bottom: 1px solid var(--border-color);
+  overflow-wrap: anywhere;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#list-choices input {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--accent-color);
+}
+
+#list-choices small {
+  display: block;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+#list-feedback:empty {
+  display: none;
+}
+
+@media (min-width: 561px) {
+  #list-dialog .dialog-panel {
+    max-height: calc(100dvh - 2.25rem);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  #list-dialog .menu-content {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-inline: 0.25rem;
+  }
 }

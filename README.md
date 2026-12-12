@@ -12,7 +12,7 @@ GitHub Pages serves the static frontend without a build step. Personal lists and
 - Includes **Suggest for library** in the action menu for puzzles outside the library, opening the suggestion form with its name and link filled in.
 - **Submit suggestion** sends the details to Dave for review. If the service is unavailable, the visitor can email a copy manually.
 - Lets you add your own HTTP or HTTPS puzzle links using a name and link. Enter submits the Add form, missing or invalid fields receive browser validation, and a visible message confirms a successful addition.
-- Lets you rename a puzzle, change its link, or mute it temporarily; muted puzzles remain available through the three-dot action menu.
+- Lets you rename a puzzle, change its link, or mute it temporarily; muted puzzles remain available through the three-dot action menu. The earliest specific return date is tomorrow in the device’s local time.
 - Offers **Copy link** and **Share link** in each puzzle’s action menu, with a copyable link when clipboard access or native sharing is unavailable.
 - Opens a puzzle in a new tab and highlights its card when you select it or activate its keyboard-accessible title link. Opening a link records a visit, not completion of the game.
 - Keeps opened counts, labels and status announcements available to screen readers without visible badges or notifications.
@@ -21,9 +21,19 @@ GitHub Pages serves the static frontend without a build step. Personal lists and
 - Lets you use either the device time zone or a specific IANA time zone, such as `Europe/London`.
 - Lets you restore the original curated puzzle list from **Settings** whenever you want a clean start.
 - Lets you export the current puzzle list as a JSON backup and import it on another device. Importing replaces the list and clears today’s progress.
-- Sends removed puzzles to a **Bin** for seven days, where they can be restored or removed immediately.
+- Sends removed puzzles to a **Bin** for seven days. Restoring a puzzle already on the active or muted list leaves the Bin copy untouched and explains why. **Remove now** removes only the chosen copy.
 - Keeps an intentionally empty list empty after reload. The empty view has a **Use default list** button, with **Library** and **Add** in the header. Restoring defaults asks before clearing progress and the Bin.
 - Refreshes other open tabs when the saved list changes. Conflicting saves load the latest data and ask you to retry, rather than overwrite it.
+
+## Everyday use and offline access
+
+The dashboard reads the saved list immediately, then refreshes the shared Library in the background. A green dot on **Library** marks unseen publications and clears when you visit the Library. On a first visit it only highlights puzzles from the last seven days. A validated copy of the catalogue is saved on this device. If the service is unavailable the website uses that copy, then the bundled puzzles if needed.
+
+**Reset All** offers **Undo** for ten seconds. Undo restores visits from the same puzzle day and keeps any subsequent visits. Adding or editing a puzzle checks equivalent links across active and muted entries. For older backups with repeated links, Import asks whether to keep the first copy before asking to replace the list. Cancelling either prompt leaves the current list intact. Links with different fragments can open different puzzles and are kept separately.
+
+Choose **Settings → Share my list**, check the names and addresses, then share or copy the link. Active puzzles start selected. Anyone with the link can read those names and full URLs, so leave out private links. The selection travels in the URL fragment. No progress, mute dates, Bin items or settings are included. The recipient previews the addresses and explicitly selects which ones to append. Nothing is replaced. Very long selections may need to be split between messages.
+
+Open the site online once to let the browser save the dashboard, Library, icons, font and drag controls. Use the browser’s install or Add to Home Screen command where available. Offline access depends on the browser retaining its cache. External puzzle websites, suggestions, admin and live updates still need a connection. The service worker only caches the public app files under its own scope.
 
 ## Default list
 
@@ -77,10 +87,11 @@ Use a current Chrome, Edge, Firefox or Safari with ES modules, native `<dialog>`
 
 ## Tests
 
-Run dashboard, catalogue, search, duplicate-link, email-draft, reset and automatic settings-save checks with Node.js 22 or newer:
+Run dashboard, catalogue, search, duplicate-link, email-draft, reset and automatic settings-save checks with Node.js 22.13 or newer (the workflow tests use the built-in SQLite module):
 
 ```sh
 node --test test/*.test.js
+python3 -B -m unittest discover -s test -p 'test_links.py'
 ```
 
 The checks cover storage failures, stale and simultaneous tab saves, fast settings changes, empty-list removal and restoration, long mute timers, puzzle-link behaviour, shared active/muted popovers, keyboard reorder boundaries and persistence, field validation, manual-reset card preservation, accessible opened labels, duplicate matching, generated category choices, catalogue filters, suggestions, reset boundaries, distant time zones and both daylight-saving transitions. The focused reset-schedule checks can also run in a browser. Serve the project locally, then open:
@@ -118,18 +129,30 @@ The page reports either **All reset schedule tests passed** or the failing asser
 2. Check the game, choose a category, write a public description and set the frequency. **Include in the default list** is optional. Visitor notes stay private.
 3. Choose **Publish to library** or **Reject suggestion**. Visitors see changes on their next page load. Existing personal lists stay intact.
 
-To manage all suggestions and games, open **Library → Library admin → Email me a sign-in link**. The link goes only to the owner, expires after one hour and is replaced by a new request. Requests are limited to one per ten minutes. **Add puzzle** creates an entry directly. Select an existing puzzle to edit or remove it.
+To manage all suggestions and games, open **Library → Library admin → Email me a sign-in link**. The link goes only to the owner, expires after one hour and is replaced by a new request. Requests are limited to one per ten minutes. **Add puzzle** creates an entry directly. Select an existing puzzle to edit or remove it. If a save succeeds but reloading fails, **Retry refresh** reads the latest queue without repeating the save.
 
 ## Workflow maintenance
 
-The Daily Puzzles library workflow uses a separate n8n Data Table with string columns `slot` and `record`. Pending records include private notes and review tokens. Approval and rejection replace the pending record. Expired items remain in the owner queue. Access to the table grants access to private links. Keep execution saving disabled for success, failure, manual runs and progress. The form limits suggestions globally to three per minute and twenty per day. These checks use a snapshot and simultaneous requests can race. A Gmail failure after saving leaves an item in the queue.
+The Daily Puzzles library workflow uses a separate n8n Data Table with string columns `slot` and `record`. Pending records include private notes and review tokens. Approval and rejection replace the pending record. Expired items remain in the owner queue. Access to the table grants access to private links. Keep execution saving disabled for success, failure, manual runs and progress. Admin edits and removals must match the revision shown when the form opened. Reload stale forms before saving. Corrections and removals preserve the submission time. The form limits suggestions globally to three per minute and twenty per day. Every write must claim the revision read before the catalogue. Two requests that start together cannot both claim that revision. The losing request gets a retry message and sends no email. A Gmail failure after saving leaves an item in the queue.
 
-To rebuild the workflow, run `node backend/workflow.mjs TABLE_ID GMAIL_CREDENTIAL_ID > /private/tmp/daily-puzzles.json` and import into an unpublished draft. The generator embeds the built-in games. Check the table, Gmail sender, recipient, webhook origin, path and retention settings before publishing. Avoid activating two workflows with the same path. To roll back, restore the previous version in n8n or unpublish the workflow. The site falls back to the built-in games and manual email if unavailable. Preserve the table when rolling back.
+**Before publishing the updated Library workflow**, add exactly one row to the existing table if the slot is absent. Set `slot` to `library-write` and `record` to the literal JSON `{"type":"gate","until":0}`. Never reset a live revision during an execution. Missing or duplicate revision rows block writes. Reads continue to work. The workflow uses a 60-second timeout and a five-minute reservation. An interrupted write therefore recovers without manually unlocking it. A successful save changes the revision before the workflow sends mail.
+
+The daily 03:15 Europe/London schedule selects only rejection records whose original submission is at least 24 hours old. For each deletion, both the slot and the exact stored record must still match. Pending, published and removed records, including entries that hide built-in puzzles, are retained.
+
+To rebuild the workflow, run `node backend/workflow.mjs TABLE_ID GMAIL_CREDENTIAL_ID > /private/tmp/daily-puzzles.json` and import into an unpublished draft. The generator embeds the built-in games. Check the table, revision row, Gmail sender, recipient, webhook origin, path, time zone, timeout and retention settings before publishing. Verify that claim, release and cleanup use **All Conditions**. Keep the existing version available for rollback. Avoid activating two workflows with the same path. To roll back, restore the previous version in n8n or unpublish the workflow. The site falls back to the built-in games and manual email if unavailable. Preserve the table when rolling back.
+
+## Weekly link checks
+
+The **Check puzzle links** GitHub Actions workflow runs on Mondays at 08:23 UTC on the default branch and supports manual runs. It reads only the published catalogue. Run `python3 -B backend/check_links.py` locally with Python 3.10+ for a report without email. The checker stops starting new checks after ten minutes and reports any remaining puzzles. A twelve-minute step timeout reserves time for notification within the fifteen-minute job. The checker follows redirects and retries HTTP 403, 429 and server errors once after ten seconds. It honours longer Retry-After delays up to one minute and defers longer waits until another run. A persistent HTTP 403 or 429 is inconclusive. If every check is blocked, the run flags the lack of results for review. HTTP 401 requires authentication and is flagged separately. A successful HTTP response does not prove that a puzzle is playable.
+
+Missing pages, changed addresses and connection failures flag the run for owner review. No links are automatically edited or removed. The email step sends only the temporary report to the separate **Daily Puzzles link reports** n8n workflow. GitHub Actions supplies `PUZZLES_ALERT_TOKEN` in the `X-Puzzle-Report` header. The endpoint accepts plain report text and uses the existing Gmail connection with a fixed owner recipient. The checker refuses redirects and requires a positive provider acknowledgement. It never retries a send of uncertain outcome. The public log reports counts only.
+
+To rebuild the alert workflow, use `node backend/alerts.mjs GMAIL_CREDENTIAL_ID HEADER_AUTH_CREDENTIAL_ID` and import its JSON as a draft. Check that **Daily Puzzles link reports** is the Header Auth credential and that all four execution-saving options are disabled. Never put the token in the repository or the workflow export. For rotation, replace the credential value and repository secret together. To stop reports, unpublish only the alert workflow and disable the scheduled GitHub job. The Library workflow is independent.
 
 ## Publishing
 
 GitHub Pages serves the repository root from `main` at [Daily Puzzles](https://thebigdavec.github.io/daily-puzzles/). There is no build command. Run the checks above, commit the changes and push `main`, then verify the **pages build and deployment** run succeeds for that commit and check the live site.
 
-When changing browser-loaded JavaScript or CSS, update its version query in the relevant HTML files or its importing module so returning browsers load the new files.
+When changing browser-loaded JavaScript or CSS, update its version query in the relevant HTML files or its importing module and in `sw.js`. Bump the shell version in `sw.js` whenever any cached file changes. Close all open Daily Puzzles tabs and reopen to check the updated worker. Keep the bundled Manrope and SortableJS licences in `vendor/`.
 
 This repository has no configured formatter or formatter command. Match the existing source style when editing; do not introduce a formatting dependency just for a change.

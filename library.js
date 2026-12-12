@@ -10,7 +10,7 @@ export function puzzleUrlKey(value) {
             url.password
         )
             return null;
-        return `${url.host.replace(/^www\./, '')}${url.pathname.replace(/\/(?:index\.html)?$/, '')}${url.search}`;
+        return `${url.host.replace(/^www\./, '')}${url.pathname.replace(/\/(?:index\.html)?$/, '')}${url.search}${url.hash}`;
     } catch {
         return null;
     }
@@ -18,7 +18,7 @@ export function puzzleUrlKey(value) {
 
 export function hasPuzzle(games, candidate) {
     const key = puzzleUrlKey(candidate.url);
-    return games.some((game) => game.id === candidate.id ||
+    return games.some((game) => (candidate.id != null && game.id === candidate.id) ||
         (key !== null && puzzleUrlKey(game.url) === key));
 }
 
@@ -76,22 +76,80 @@ export function openPuzzleSuggestion(game) {
     document.getElementById('suggest-notes').focus();
 }
 
-export async function loadCatalogue() {
-    if (!endpoint) return;
+export const catalogueKey = 'daily_puzzles_catalogue_v1';
+export const seenKey = 'daily_puzzles_library_seen';
+
+function useCatalogue(games) {
+    if (!Array.isArray(games) || !games.every(game =>
+        game && ['id', 'name', 'category', 'description', 'url'].every(field =>
+            typeof game[field] === 'string' && game[field].trim()) &&
+        puzzleUrlKey(game.url) &&
+        (game.defaultOrder === undefined || (Number.isInteger(game.defaultOrder) && game.defaultOrder > 0))
+    ) || new Set(games.map(game => game.id)).size !== games.length) return false;
+    const defaults = games.filter(game => game.defaultOrder)
+        .sort((a, b) => a.defaultOrder - b.defaultOrder)
+        .map(({ id, name, url }) => ({ id, name, url }));
+    if (!defaults.length || new Set(games.map(game => puzzleUrlKey(game.url))).size !== games.length) return false;
+    LIBRARY_GAMES.splice(0, LIBRARY_GAMES.length, ...games);
+    DEFAULT_GAMES.splice(0, DEFAULT_GAMES.length, ...defaults);
+    return true;
+}
+
+export function restoreCatalogue() {
     try {
-        const { games } = await request('list');
-        if (!games.some(game => game.defaultOrder) || games.some(game => !puzzleUrlKey(game.url))) {
-            throw new Error('Invalid catalogue');
+        const saved = JSON.parse(localStorage.getItem(catalogueKey));
+        return useCatalogue(saved?.games ?? saved);
+    } catch {
+        return false;
+    }
+}
+
+export function libraryIndicator(visited = false) {
+    const latest = LIBRARY_GAMES.reduce((time, game) => {
+        const added = Date.parse(game.addedAt);
+        return added <= Date.now() ? Math.max(time, added) : time;
+    }, 0);
+    try {
+        const seen = Number(localStorage.getItem(seenKey)) || 0;
+        if (visited) {
+            if (latest > seen) localStorage.setItem(seenKey, String(latest));
+            return;
         }
-        LIBRARY_GAMES.splice(0, LIBRARY_GAMES.length, ...games);
-        DEFAULT_GAMES.splice(0, DEFAULT_GAMES.length, ...games
-            .filter(game => game.defaultOrder)
-            .sort((a, b) => a.defaultOrder - b.defaultOrder)
-            .map(({ id, name, url }) => ({ id, name, url })));
+        const link = document.getElementById('open-library');
+        const unseen = latest > seen && (seen > 0 || Date.now() - latest < newPeriod);
+        link.classList.toggle('has-new', unseen);
+        link.setAttribute('aria-label', unseen ? 'Library, new puzzles available' : 'Library');
+    } catch {
+        // Tracking visits is optional when storage is unavailable.
+    }
+}
+
+export async function loadCatalogue(cached = false) {
+    if (!endpoint) return false;
+    try {
+        const started = performance.timeOrigin + performance.now();
+        const { games } = await request('list');
+        return await navigator.locks.request(catalogueKey, () => {
+            try {
+                const saved = JSON.parse(localStorage.getItem(catalogueKey));
+                if (saved?.started > started && useCatalogue(saved.games)) return true;
+            } catch {
+                // A missing or damaged cache can be replaced by the live result.
+            }
+            if (!useCatalogue(games)) throw new Error('Invalid catalogue');
+            try {
+                localStorage.setItem(catalogueKey, JSON.stringify({ started, games }));
+            } catch {
+                // A full cache must not prevent using the live catalogue.
+            }
+            return true;
+        });
     } catch {
         const warning = document.getElementById('library-warning');
-        if (warning) warning.textContent =
-            'The latest library is unavailable. Showing built-in puzzles.';
+        if (warning) warning.textContent = cached
+            ? 'Showing the last saved Library. The latest update is unavailable.'
+            : 'The latest library is unavailable. Showing built-in puzzles.';
+        return false;
     }
 }
 

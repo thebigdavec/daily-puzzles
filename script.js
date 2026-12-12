@@ -1,5 +1,6 @@
+import { setupSharing } from './sharing.js?v=3';
 import { DEFAULT_GAMES } from './library-games.js?v=7';
-import { hasPuzzle, initLibrary, loadCatalogue, isInLibrary, openPuzzleSuggestion } from './library.js?v=12';
+import { catalogueKey, seenKey, libraryIndicator, restoreCatalogue, puzzleUrlKey, hasPuzzle, initLibrary, loadCatalogue, isInLibrary, openPuzzleSuggestion } from './library.js?v=15';
 import {
     DEFAULT_RESET_TIME,
     DEVICE_TIME_ZONE,
@@ -29,6 +30,7 @@ let resetTimer = null;
 let removedGamesTimer = null;
 let mutedGamesTimer = null;
 let editingGameId = null;
+let editOriginal;
 let pendingPauseDays = 0;
 
 let savedData;
@@ -36,7 +38,8 @@ let savedState = JSON.stringify(state);
 let lastWrite;
 
 async function initLibraryPage() {
-    await loadCatalogue();
+    await loadCatalogue(restoreCatalogue());
+    libraryIndicator(true);
     let readable = loadData();
     const renderLibrary = initLibrary({
         getGames: () => state.games,
@@ -81,21 +84,59 @@ async function init() {
     });
 
     const toolbar = document.getElementById('toolbar');
-    toolbar.inert = true;
-    await loadCatalogue();
+    const cached = restoreCatalogue();
+    libraryIndicator();
+    let lastCheck = Date.now();
+    const catalogue = loadCatalogue(cached);
     toolbar.inert = false;
     if (!loadData()) {
         render();
         return;
     }
+    function syncCatalogue() {
+        restoreCatalogue();
+        libraryIndicator();
+    }
+    catalogue.then(updated => {
+        if (!updated) return;
+        libraryIndicator();
+        if (savedData !== null || lastWrite) return;
+        if (state.games.length === DEFAULT_GAMES.length && state.games.every((game, index) => {
+            const next = DEFAULT_GAMES[index];
+            return game.id === next.id && game.name === next.name && game.url === next.url;
+        })) return;
+        // A first visit can adopt live defaults until the visitor starts using the list.
+        if (JSON.stringify(state) === savedState &&
+            !isDragging && !document.querySelector('dialog[open], :popover-open, .game-item:focus-within') &&
+            loadData()) refreshDashboard();
+    });
+    setupSharing({
+        getGames: () => state.games,
+        showLink: openPuzzleLinkDialog,
+        async addGames(selection) {
+            const added = selection.filter(game => !hasPuzzle(state.games, game));
+            if (!added.length) return true;
+            state.games.push(...added.map(game => ({ ...game, id: 'custom-' + crypto.randomUUID() })));
+            if (!await saveData()) return false;
+            renderWithPuzzleTransition();
+            document.getElementById('dashboard-status').textContent = 'Shared puzzles added to your list.';
+            return true;
+        }
+    });
     window.addEventListener('pageshow', async event => {
+        if (event.persisted) {
+            dismissUndo();
+            syncCatalogue();
+        }
         if (event.persisted && loadData()) {
             await checkDailyReset();
             refreshDashboard();
         }
     });
     window.addEventListener('storage', async (event) => {
+        if (event.key === seenKey || event.key === catalogueKey) syncCatalogue();
         if (event.storageArea === localStorage && (event.key === STORAGE_KEY || event.key === null)) {
+            dismissUndo();
             if (loadData()) {
                 await checkDailyReset();
                 refreshDashboard();
@@ -113,7 +154,7 @@ async function init() {
         pendingPauseDays = null;
         updatePauseOptions();
     });
-    ['add-menu', 'settings-menu', 'edit-puzzle-dialog', 'mute-puzzle-dialog', 'remove-puzzle-dialog', 'puzzle-link-dialog'].forEach((dialogId) => {
+    ['add-menu', 'settings-menu', 'edit-puzzle-dialog', 'mute-puzzle-dialog', 'remove-puzzle-dialog', 'puzzle-link-dialog', 'list-dialog'].forEach((dialogId) => {
         const dialog = document.getElementById(dialogId);
         dialog.addEventListener('close', () => {
             editingGameId = null;
@@ -153,6 +194,10 @@ async function init() {
 
     document.addEventListener('visibilitychange', async () => {
         if (!document.hidden) {
+            if (Date.now() - lastCheck > 3600000) {
+                lastCheck = Date.now();
+                loadCatalogue(true).then(() => libraryIndicator());
+            }
             await checkDailyReset();
             scheduleResetCheck();
             const removed = removeExpiredRemovedGames();
@@ -202,7 +247,6 @@ function loadData() {
             removedGames: (Array.isArray(parsed.removedGames) ? parsed.removedGames : [])
                 .map((game) => normalizeRemovedGame(game, now))
                 .filter(Boolean)
-                .filter((game) => !games.some((active) => active.id === game.id))
                 .filter((game) => !isRemovedGameExpired(game, now)),
             ...normalizeResetSettings(parsed)
         };
@@ -270,15 +314,17 @@ function refreshDashboard() {
     }
 }
 
+function validMuteDate(value) {
+    return typeof value === 'number' && Number.isFinite(new Date(value).getTime());
+}
+
 function normalizeGame(game) {
     if (!game || typeof game.id !== 'string' || !game.id || typeof game.name !== 'string' || !game.name.trim()) {
         return null;
     }
 
     const url = getSafeHttpUrl(game.url);
-    const mutedUntil = typeof game.mutedUntil === 'number' && Number.isFinite(game.mutedUntil)
-        ? game.mutedUntil
-        : null;
+    const mutedUntil = validMuteDate(game.mutedUntil) ? game.mutedUntil : null;
     return url ? { id: game.id, name: game.name.trim(), url, mutedUntil } : null;
 }
 
@@ -422,6 +468,7 @@ function updateDateDisplay() {
 async function checkDailyReset() {
     const puzzleDay = getPuzzleDay(undefined, state);
     if (state.lastResetDate !== puzzleDay) {
+        dismissUndo();
         state.playedIds = [];
         state.lastResetDate = puzzleDay;
         if (!(await saveData())) return;
@@ -518,6 +565,7 @@ async function restoreDefaultGames() {
         return;
     }
 
+    dismissUndo();
     state.games = DEFAULT_GAMES.map((game) => ({ ...game }));
     state.playedIds = [];
     state.removedGames = [];
@@ -611,7 +659,7 @@ function openPuzzleLinkDialog(game, message) {
     document.getElementById('puzzle-link-description').textContent = message;
     const input = document.getElementById('puzzle-link-url');
     input.value = game.url;
-    showPuzzleDialog(document.getElementById('puzzle-link-dialog'));
+    document.getElementById('puzzle-link-dialog').showModal();
     input.focus();
     input.select();
 }
@@ -639,10 +687,11 @@ function openPuzzleEditDialog(id) {
     }
 
     editingGameId = id;
+    editOriginal = { name: game.name, url: game.url };
     document.getElementById('edit-game-name').value = game.name;
     document.getElementById('edit-game-url').value = game.url;
     const dialog = document.getElementById('edit-puzzle-dialog');
-    showPuzzleDialog(dialog);
+    dialog.showModal();
     document.getElementById('edit-game-name').focus();
 }
 
@@ -656,12 +705,12 @@ function openPuzzleMuteDialog(id) {
     pendingPauseDays = isGameMuted(game) ? null : 3;
     const returnDateInput = document.getElementById('edit-game-return-date');
     returnDateInput.value = '';
-    returnDateInput.min = getLocalDateInputValue();
+    returnDateInput.min = earliestReturnDate();
     document.getElementById('muting-puzzle-description').textContent = isGameMuted(game)
         ? `${game.name} is muted until ${formatReturnDate(game.mutedUntil)}.`
         : `Choose when ${game.name} should return. You can resume it any time.`;
     updatePauseOptions();
-    showPuzzleDialog(document.getElementById('mute-puzzle-dialog'));
+    document.getElementById('mute-puzzle-dialog').showModal();
 }
 
 function openPuzzleRemoveDialog(id) {
@@ -672,11 +721,7 @@ function openPuzzleRemoveDialog(id) {
 
     editingGameId = id;
     document.getElementById('removing-puzzle-description').textContent = `Remove ${game.name} from Daily Puzzles.`;
-    showPuzzleDialog(document.getElementById('remove-puzzle-dialog'));
-}
-
-function showPuzzleDialog(dialog) {
-    dialog.showModal();
+    document.getElementById('remove-puzzle-dialog').showModal();
 }
 
 function closePuzzleDialog(dialogId) {
@@ -711,7 +756,8 @@ function getPauseUntil() {
     return returnAt.getTime();
 }
 
-function getLocalDateInputValue(date = new Date()) {
+function earliestReturnDate(date = new Date()) {
+    date.setDate(date.getDate() + 1);
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
@@ -723,14 +769,27 @@ async function savePuzzleEdit() {
     const name = document.getElementById('edit-game-name').value.trim();
     const url = getSafeHttpUrl(document.getElementById('edit-game-url').value.trim());
 
-    if (!game || !name) {
+    if (!game || game.name !== editOriginal.name || game.url !== editOriginal.url) {
+        closePuzzleDialog('edit-puzzle-dialog');
+        showStorageError('This puzzle changed in another tab. Open Edit again to see the latest version.');
         return;
     }
-    if (!url) {
-        alert('Please enter a valid http or https URL');
+    if (!name) {
+        return;
+    }
+    if (!url || !puzzleUrlKey(url)) {
+        alert('Please enter a valid http or https URL without login details.');
         return;
     }
 
+    const input = document.getElementById('edit-game-url');
+    if (duplicateLink(input, url, game.id)) return;
+    if (!game.id.startsWith('custom-') && puzzleUrlKey(game.url) !== puzzleUrlKey(url)) {
+        const oldId = game.id;
+        game.id = 'custom-' + crypto.randomUUID();
+        state.playedIds = state.playedIds.map(id => id === oldId ? game.id : id);
+        if (resetVisits) resetVisits = resetVisits.map(id => id === oldId ? game.id : id);
+    }
     game.name = name;
     game.url = url;
     if (!(await saveData())) return;
@@ -741,11 +800,11 @@ async function savePuzzleEdit() {
 
 async function savePuzzleMute() {
     const game = getGameById(editingGameId);
-    const returnDate = document.getElementById('edit-game-return-date').value;
-    if (!game) {
-        return;
-    }
-
+    if (!game) return;
+    const input = document.getElementById('edit-game-return-date');
+    input.min = earliestReturnDate();
+    if (!input.reportValidity()) return;
+    const returnDate = input.value;
     game.mutedUntil = pendingPauseDays === null && !returnDate ? game.mutedUntil : getPauseUntil();
     clearExpiredGameMutes();
     if (!(await saveData())) return;
@@ -771,6 +830,18 @@ function formatReturnDate(timestamp) {
     return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(timestamp);
 }
 
+function duplicateLink(input, url, except) {
+    const key = puzzleUrlKey(url);
+    const match = key && state.games.find(game => game.id !== except && puzzleUrlKey(game.url) === key);
+    if (!match) return false;
+    input.setCustomValidity(isGameMuted(match)
+        ? match.name + ' is already in your muted puzzles.'
+        : match.name + ' is already in your list.');
+    input.reportValidity();
+    input.oninput = () => input.setCustomValidity('');
+    return true;
+}
+
 async function addNewGame() {
     const nameInput = document.getElementById('new-game-name');
     const urlInput = document.getElementById('new-game-url');
@@ -782,12 +853,13 @@ async function addNewGame() {
     if (!nameInput.reportValidity() || !urlInput.reportValidity()) return;
 
     const safeUrl = getSafeHttpUrl(url);
-    if (!safeUrl) {
+    if (!safeUrl || !puzzleUrlKey(safeUrl)) {
         urlInput.setCustomValidity('Enter a link starting with https:// or http://.');
         urlInput.reportValidity();
         return;
     }
 
+    if (duplicateLink(urlInput, safeUrl)) return;
     state.games.push({
         id: `custom-${Date.now()}`,
         name,
@@ -845,16 +917,27 @@ function handleImportFileChange(event) {
             if (!backup || backup.version !== 1 || !Array.isArray(backup.games)) {
                 throw new Error('Invalid backup');
             }
-            const games = normalizeImportedGames(backup.games);
-            if (games.length !== backup.games.length) {
-                throw new Error('Backup contains invalid puzzles or duplicate IDs');
+            if (backup.games.some(game => game?.mutedUntil != null && !validMuteDate(game.mutedUntil))) {
+                throw new Error('Invalid mute date');
             }
+            const games = normalizeImportedGames(backup.games);
+            if (games.length !== backup.games.length) throw new Error('Invalid puzzle or duplicate ID');
+            const unique = new Map();
+            for (const game of games) {
+                const key = puzzleUrlKey(game.url);
+                if (!key) throw new Error('Invalid link');
+                if (!unique.has(key)) unique.set(key, game);
+            }
+            if (unique.size !== games.length && !window.confirm(
+                'This backup contains repeated links. Keep only the first copy of each puzzle and continue?'
+            )) return;
 
             if (!window.confirm('Replace your current puzzle list with this backup? Today\'s progress and bin will be cleared.')) {
                 return;
             }
 
-            state.games = games;
+            dismissUndo();
+            state.games = [...unique.values()];
             state.playedIds = [];
             state.removedGames = [];
             state.lastResetDate = getPuzzleDay(undefined, state);
@@ -878,7 +961,7 @@ async function removeGameById(id) {
 
     state.games = state.games.filter((game) => game.id !== id);
     state.playedIds = state.playedIds.filter((playedId) => playedId !== id);
-    state.removedGames = [{ ...gameToRemove, removedAt: Date.now() }, ...state.removedGames.filter((game) => game.id !== id)];
+    state.removedGames.unshift({ ...gameToRemove, removedAt: Date.now() });
 
     if (!(await saveData())) return;
     renderWithPuzzleTransition();
@@ -907,25 +990,25 @@ async function removePuzzleImmediately() {
     scheduleMutedGamesRefresh();
 }
 
-async function restoreRemovedGame(event, id) {
+async function restoreRemovedGame(event, gameToRestore) {
     event.stopPropagation();
-    const gameToRestore = state.removedGames.find((game) => game.id === id);
-    if (!gameToRestore) {
+    if (!state.removedGames.includes(gameToRestore)) return;
+    if (hasPuzzle(state.games, gameToRestore)) {
+        const message = document.getElementById('bin-status');
+        message.textContent = gameToRestore.name + ' is already in your list. This copy remains in the Bin until it expires.';
+        message.hidden = false;
         return;
     }
-
-    state.removedGames = state.removedGames.filter((game) => game.id !== id);
-    if (!hasPuzzle(state.games, gameToRestore)) {
-        state.games.push(gameToRestore);
-    }
+    state.removedGames = state.removedGames.filter(game => game !== gameToRestore);
+    state.games.push(gameToRestore);
     if (!(await saveData())) return;
     renderWithPuzzleTransition();
     scheduleRemovedGamesCleanup();
 }
 
-async function permanentlyRemoveGame(event, id) {
+async function permanentlyRemoveGame(event, removed) {
     event.stopPropagation();
-    state.removedGames = state.removedGames.filter((game) => game.id !== id);
+    state.removedGames = state.removedGames.filter(game => game !== removed);
     if (!(await saveData())) return;
     render();
     scheduleRemovedGamesCleanup();
@@ -955,12 +1038,41 @@ async function handleCardClick(event, id, url) {
     }
 }
 
+let undoTimer;
+let resetVisits;
+
+function dismissUndo() {
+    clearTimeout(undoTimer);
+    document.getElementById('undo-reset').hidden = true;
+}
+
 async function resetManual() {
+    if (!state.playedIds.length) return;
+    const previous = state.playedIds;
+    const day = state.lastResetDate;
     state.playedIds = [];
     state.lastResetDate = getPuzzleDay(undefined, state);
     if (!(await saveData())) return;
     document.querySelectorAll('.game-item.played').forEach((card) => updatePuzzleOpened(card, false));
     updateProgress();
+    dismissUndo();
+    const notice = document.getElementById('undo-reset');
+    const undo = document.getElementById('undo-button');
+    const deadline = Date.now() + 10000;
+    resetVisits = previous;
+    notice.hidden = false;
+    undoTimer = setTimeout(dismissUndo, 10000);
+    undo.onclick = async () => {
+        if (notice.hidden) return;
+        dismissUndo();
+        if (Date.now() >= deadline || day !== getPuzzleDay(undefined, state)) return;
+        const existing = resetVisits.filter(id => getGameById(id));
+        state.playedIds = [...new Set([...state.playedIds, ...existing])];
+        if (await saveData()) {
+            render();
+            document.getElementById('dashboard-status').textContent = 'Visits restored.';
+        }
+    };
 }
 
 async function reorderGames(idList) {
@@ -1225,6 +1337,7 @@ function renderRecentlyRemoved() {
 
     list.innerHTML = '';
 
+    document.getElementById('bin-status').hidden = true;
     removeExpiredRemovedGames();
 
     if (!state.removedGames.length) {
@@ -1232,10 +1345,10 @@ function renderRecentlyRemoved() {
         return;
     }
 
-    state.removedGames.forEach((game) => {
+    state.removedGames.forEach((game, index) => {
         const item = document.createElement('li');
         item.className = 'recently-removed-item';
-        item.style.viewTransitionName = getPuzzleViewTransitionName(game.id);
+        item.style.viewTransitionName = getPuzzleViewTransitionName('bin-' + index + '-' + game.id);
 
         const info = document.createElement('div');
         info.className = 'recently-removed-info';
@@ -1264,14 +1377,14 @@ function renderRecentlyRemoved() {
         restoreButton.className = 'btn btn-pill btn-restore';
         restoreButton.type = 'button';
         restoreButton.textContent = 'Restore';
-        restoreButton.onclick = (event) => restoreRemovedGame(event, game.id);
+        restoreButton.onclick = (event) => restoreRemovedGame(event, game);
 
         const trashButton = document.createElement('button');
         trashButton.className = 'btn btn-pill btn-trash';
         trashButton.type = 'button';
         trashButton.textContent = 'Remove now';
         trashButton.setAttribute('aria-label', `Remove ${game.name} immediately`);
-        trashButton.onclick = (event) => permanentlyRemoveGame(event, game.id);
+        trashButton.onclick = (event) => permanentlyRemoveGame(event, game);
 
         const actions = document.createElement('div');
         actions.className = 'recently-removed-actions';
@@ -1308,3 +1421,8 @@ Object.assign(window, {
 });
 
 window.addEventListener('DOMContentLoaded', init);
+
+if ('serviceWorker' in navigator) {
+    const worker = document.querySelector('.library-page') ? '../sw.js' : './sw.js';
+    navigator.serviceWorker.register(worker).catch(error => console.warn('Offline setup unavailable', error));
+}

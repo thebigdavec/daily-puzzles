@@ -49,14 +49,14 @@ export function dashboard(storage = makeStorage(), locks = makeLocks()) {
         value: '', textContent: '', hidden: false,
         setCustomValidity(message) { this.validationMessage = message; },
         reportValidity() { return !this.validationMessage; },
-        close() {},
+        close() {}, showModal() {}, focus() {},
         classList: { contains: () => false, add() {}, remove() {} },
         addEventListener() {}, setAttribute() {}
     };
     getField('reset-time').value = '04:00';
     getField('reset-time-zone').value = 'Europe/London';
     const context = {
-        ...schedule, hasPuzzle, isInLibrary, puzzleUrlKey, DEFAULT_GAMES, URL,
+        ...schedule, crypto, hasPuzzle, isInLibrary, puzzleUrlKey, DEFAULT_GAMES, URL,
         document: {
             getElementById: getField,
             querySelectorAll: () => [],
@@ -74,13 +74,15 @@ export function dashboard(storage = makeStorage(), locks = makeLocks()) {
         localStorage: storage,
         setTimeout(run, delay) { timers.push({ run, delay }); return timers.length; },
         clearTimeout() {},
+        restoreCatalogue() {}, libraryIndicator() {}, catalogueKey: 'cache', seenKey: 'seen',
+        setupSharing(options) { context.sharing = options; },
         async loadCatalogue() {},
         initLibrary(options) { context.library = options; }
     };
     runInNewContext(`${source}
         render = updateResetSummary = () => {};
         window.getState = () => state;
-        window.selectGame = (id) => { editingGameId = id; };
+        window.selectGame = openPuzzleEditDialog;
         window.setDragging = (value) => { isDragging = value; };
     `, context);
     return { context, fields, events, timers, storage, state: context.window.getState };

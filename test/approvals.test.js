@@ -50,11 +50,15 @@ test('owner can reject, publish, change defaults, edit and remove', () => {
     const { id, game } = run('publish', { ...puzzle, token, include: true }).row;
     assert.ok(Date.parse(game.addedAt));
     assert.equal(run('list').reply.games.at(-1).defaultOrder, 11);
-    assert.equal(run('publish', { ...puzzle, token, id, name: 'Changed' }, 60000).reply.ok, true);
+    const revision = () => run('review', { token }).reply.games.at(-1).revision;
+    const original = revision();
+    assert.equal(run('publish', { ...puzzle, token, id, revision: original, name: 'Changed' }, 60000).reply.ok, true);
+    assert.equal(run('publish', { ...puzzle, token, id, revision: original }).reply.ok, false);
+    assert.equal(run('remove', { id, token, revision: original }).reply.ok, false);
     assert.equal(run('list').reply.games.at(-1).addedAt, game.addedAt);
     assert.equal(run('list').reply.games.at(-1).name, 'Changed');
-    assert.equal(run('remove', { id, token }).reply.ok, true);
-    assert.equal(run('remove', { id: 'mergesaw', token }).reply.ok, true);
+    assert.equal(run('remove', { id, token, revision: revision() }).reply.ok, true);
+    assert.equal(run('remove', { id: 'mergesaw', token, revision: 'original' }).reply.ok, true);
     assert.equal(run('list').reply.games.length, LIBRARY_GAMES.length - 1);
 });
 
@@ -67,4 +71,33 @@ test('invalid, duplicate and excessive submissions never trigger mail', () => {
     for (let i = 0; i < 4; i++) {
         assert.equal(run('suggest', { ...puzzle, url: 'https://example.org/' + i }).reply.ok, i < 3);
     }
+});
+
+test('distinct puzzle routes on the same website can be suggested separately', () => {
+    const run = setup();
+    const suggest = route => run('suggest', { ...puzzle, url: 'https://example.org/#/' + route }).reply.ok;
+    assert.equal(suggest('daily'), true);
+    assert.equal(suggest('weekly'), true);
+    assert.equal(suggest('daily'), false);
+});
+
+test('stale approval cannot overwrite a publication and edits and removals retain submission limits', () => {
+    const run = setup();
+    const token = run('login').email.token;
+    const pending = run('suggest', puzzle);
+    const { id } = pending.row;
+    const suggest = n => run('suggest', { ...puzzle, url: puzzle.url + n, name: 'Puzzle ' + n });
+    suggest(2);
+    suggest(3);
+    const approved = run('publish', { ...puzzle, token: pending.email.token, name: 'Corrected' });
+    for (const revision of ['pending', undefined]) {
+        assert.equal(run('publish', { ...puzzle, id, token, revision }).reply.ok, false);
+    }
+    assert.equal(run('list').reply.games.at(-1).name, 'Corrected');
+    const edit = run('publish', { ...puzzle, id, token, revision: approved.row.revision });
+    assert.equal(edit.row.submitted, pending.row.submitted);
+    assert.equal(suggest(4).reply.ok, false);
+    const removed = run('remove', { id, token, revision: edit.row.revision });
+    assert.equal(removed.row.submitted, pending.row.submitted);
+    assert.equal(suggest(4).reply.ok, false);
 });
