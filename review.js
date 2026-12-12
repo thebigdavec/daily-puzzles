@@ -1,4 +1,4 @@
-import { puzzleUrlKey } from './library.js?v=9';
+import { puzzleUrlKey } from './library.js?v=10';
 import { request } from './suggestions.js';
 
 const $ = id => document.getElementById(id);

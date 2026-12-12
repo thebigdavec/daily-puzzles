@@ -1,5 +1,5 @@
 import { endpoint, request } from './suggestions.js';
-import { DEFAULT_GAMES, LIBRARY_GAMES } from './library-games.js?v=6';
+import { DEFAULT_GAMES, LIBRARY_GAMES } from './library-games.js?v=7';
 
 export function puzzleUrlKey(value) {
     try {
@@ -36,6 +36,20 @@ export function filterLibrary(search, category) {
                 .toLowerCase()
                 .includes(query)
     );
+}
+
+const newPeriod = 7 * 24 * 60 * 60 * 1000;
+
+export function libraryCards(games, savedGames, now = Date.now()) {
+    return games.map(game => {
+        const addedAt = Date.parse(game.addedAt);
+        const isNew = addedAt <= now && now - addedAt < newPeriod;
+        return { game, added: hasPuzzle(savedGames, game), isNew, addedAt };
+    }).sort((a, b) => {
+        if (a.isNew !== b.isNew) return a.isNew ? -1 : 1;
+        if (a.isNew) return b.addedAt - a.addedAt;
+        return Number(a.added) - Number(b.added);
+    });
 }
 
 export function suggestionEmail(name, url, notes) {
@@ -90,14 +104,25 @@ export function initLibrary({ getGames, addGame }) {
         category.append(element('option', '', name));
     }
 
+    let expiryTimer;
+    dialog.addEventListener('close', () => clearTimeout(expiryTimer));
+
     function renderLibrary() {
-        const savedGames = getGames();
-        const matches = filterLibrary(search.value, category.value)
-            .map((game) => ({
-                game,
-                added: hasPuzzle(savedGames, game)
-            }))
-            .sort((a, b) => Number(a.added) - Number(b.added));
+        clearTimeout(expiryTimer);
+        const matches = libraryCards(filterLibrary(search.value, category.value), getGames());
+        const oldestNew = matches.findLast(card => card.isNew);
+        if (oldestNew) {
+            expiryTimer = setTimeout(() => {
+                if (!dialog.open) return;
+                const focused = document.activeElement?.closest?.('[data-game-id]');
+                const tag = document.activeElement?.tagName;
+                renderLibrary();
+                if (focused) {
+                    const card = [...list.children].find(node => node.dataset.gameId === focused.dataset.gameId);
+                    card?.querySelector(tag)?.focus({ preventScroll: true });
+                }
+            }, oldestNew.addedAt + newPeriod - Date.now());
+        }
         document.getElementById('library-count').textContent =
             `${matches.length} of ${LIBRARY_GAMES.length} puzzles`;
         const list = document.getElementById('library-games');
@@ -110,11 +135,13 @@ export function initLibrary({ getGames, addGame }) {
                     'No puzzles match. Try another search or category.'
                 )
             );
-        for (const { game, added } of matches) {
+        for (const { game, added, isNew } of matches) {
             const card = element('article', 'library-card');
             card.dataset.gameId = game.id;
             const header = element('div', 'library-card-header');
-            header.append(element('p', 'library-meta', game.category));
+            const meta = element('p', 'library-meta', game.category);
+            if (isNew) meta.append(element('span', 'library-new', 'New'));
+            header.append(meta);
             if (!added) {
                 const link = element('a', 'library-link', 'Try it ↗');
                 Object.assign(link, {

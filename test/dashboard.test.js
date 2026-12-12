@@ -436,17 +436,14 @@ test('The or No The uses its bundled icon instead of the failing Google lookup',
     assert.equal(icon.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
 });
 
-test('toolbar sticks only after passing the top and restores its resting state', () => {
-    const app = dashboard();
-    const states = [];
-    app.fields.toolbar = { classList: { toggle(name, value) { states.push([name, value]); } } };
-    app.context.initToolbar();
-    const observer = app.context.observers[0];
-    assert.equal(observer.target, app.fields['toolbar-sentinel']);
-    for (const [isIntersecting, top] of [[true, 120], [false, -1], [false, 900], [true, 0]]) {
-        observer.run([{ isIntersecting, boundingClientRect: { top } }]);
-    }
-    assert.deepEqual(states, [['is-stuck', false], ['is-stuck', true], ['is-stuck', false], ['is-stuck', false]]);
+test('the sticky toolbar shows one full date and counter below four matching controls', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const toolbar = html.slice(html.indexOf('id="toolbar"'), html.indexOf('id="storage-status"'));
+    assert.equal(toolbar.match(/class="btn btn-pill btn-secondary"/g).length, 4);
+    assert.match(toolbar, /Reset All[\s\S]*list-summary[\s\S]*id="current-date"[\s\S]*id="progress-count"/);
+    assert.equal(html.match(/id="current-date"/g).length, 1);
+    const css = readFileSync(new URL('../main.css', import.meta.url), 'utf8');
+    assert.match(css, /\.toolbar\s*\{[^}]*position: sticky/);
 });
 
 test('visible visit count follows opening, reset, muted puzzles and an empty list', async () => {
@@ -472,7 +469,7 @@ test('visible visit count follows opening, reset, muted puzzles and an empty lis
     assert.equal(app.fields['progress-count'].textContent, '0/0');
 });
 
-test('sticky date uses the local short format and configured timezone without padded day or month', () => {
+test('full date follows the configured time zone', () => {
     const app = dashboard();
     app.state().timeZone = 'Europe/London';
     app.context.Date = class extends Date {
@@ -484,9 +481,23 @@ test('sticky date uses the local short format and configured timezone without pa
         }
     };
     app.context.updateDateDisplay();
-    assert.equal(app.fields['toolbar-date'].textContent, 'Wed, 4/11/26');
     assert.equal(app.fields['current-date'].innerText, 'Wednesday, 4 November 2026');
     app.state().timeZone = 'Pacific/Kiritimati';
     app.context.updateDateDisplay();
-    assert.equal(app.fields['toolbar-date'].textContent, 'Thu, 5/11/26');
+    assert.equal(app.fields['current-date'].innerText, 'Thursday, 5 November 2026');
+});
+
+test('the date refreshes at local midnight before a later puzzle reset', () => {
+    const app = dashboard();
+    app.state().timeZone = 'Europe/London';
+    app.state().resetTime = '04:00';
+    let now = '2026-06-10T22:59:59Z';
+    app.context.Date = class extends Date {
+        constructor() { super(now); }
+    };
+    app.context.scheduleResetCheck();
+    assert.equal(app.timers.at(-1).delay, 1250);
+    now = '2026-06-10T23:00:00Z';
+    app.context.scheduleResetCheck();
+    assert.equal(app.timers.at(-1).delay, 4 * 3600000 + 250);
 });

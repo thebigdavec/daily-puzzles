@@ -33,6 +33,7 @@ test('review links are scoped, expiring and consumed on approval', () => {
     assert.equal(run('publish', { ...puzzle, token, id: second.row.id }).row.id, first.row.id);
     assert.equal(run('review', { token }).reply.ok, false);
     const catalogue = run('list').reply;
+    assert.ok(Date.parse(catalogue.games.at(-1).addedAt));
     assert.equal(catalogue.games.at(-1).name, puzzle.name);
     assert.equal(catalogue.games.at(-1).defaultOrder, undefined);
     assert.doesNotMatch(JSON.stringify(catalogue), /private note|token|Other/);
@@ -46,9 +47,11 @@ test('owner can reject, publish, change defaults, edit and remove', () => {
     const pending = run('suggest', puzzle);
     assert.equal(run('reject', { id: pending.row.id, token }).reply.ok, true);
     assert.equal(run('review', { token: pending.email.token }).reply.ok, false);
-    const id = run('publish', { ...puzzle, token, include: true }).row.id;
+    const { id, game } = run('publish', { ...puzzle, token, include: true }).row;
+    assert.ok(Date.parse(game.addedAt));
     assert.equal(run('list').reply.games.at(-1).defaultOrder, 11);
-    assert.equal(run('publish', { ...puzzle, token, id, name: 'Changed' }).reply.ok, true);
+    assert.equal(run('publish', { ...puzzle, token, id, name: 'Changed' }, 60000).reply.ok, true);
+    assert.equal(run('list').reply.games.at(-1).addedAt, game.addedAt);
     assert.equal(run('list').reply.games.at(-1).name, 'Changed');
     assert.equal(run('remove', { id, token }).reply.ok, true);
     assert.equal(run('remove', { id: 'mergesaw', token }).reply.ok, true);

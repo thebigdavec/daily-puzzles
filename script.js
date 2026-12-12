@@ -1,5 +1,5 @@
-import { DEFAULT_GAMES } from './library-games.js?v=6';
-import { hasPuzzle, initLibrary, loadCatalogue, isInLibrary, openPuzzleSuggestion } from './library.js?v=9';
+import { DEFAULT_GAMES } from './library-games.js?v=7';
+import { hasPuzzle, initLibrary, loadCatalogue, isInLibrary, openPuzzleSuggestion } from './library.js?v=10';
 import {
     DEFAULT_RESET_TIME,
     DEVICE_TIME_ZONE,
@@ -36,7 +36,6 @@ let savedState = JSON.stringify(state);
 let lastWrite;
 
 async function init() {
-    initToolbar();
     initDialogViewport();
     document.getElementById('add-puzzle-form').addEventListener('submit', (event) => {
         event.preventDefault();
@@ -384,26 +383,11 @@ function migrateLastResetDate(savedDate) {
     return savedDate === new Date().toDateString() ? getPuzzleDay(undefined, state) : '';
 }
 
-function initToolbar() {
-    const toolbar = document.getElementById('toolbar');
-    const sentinel = document.getElementById('toolbar-sentinel');
-    const observer = new IntersectionObserver(([entry]) => {
-        toolbar.classList.toggle('is-stuck', !entry.isIntersecting && entry.boundingClientRect.top < 0);
-    });
-    observer.observe(sentinel);
-}
-
 function updateDateDisplay() {
     const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
     options.timeZone = resolveTimeZone(state.timeZone);
     const now = new Date();
     document.getElementById('current-date').innerText = new Intl.DateTimeFormat(undefined, options).format(now);
-    const shortDate = new Intl.DateTimeFormat(undefined, {
-        weekday: 'short', year: '2-digit', month: 'numeric', day: 'numeric', timeZone: options.timeZone
-    });
-    document.getElementById('toolbar-date').textContent = shortDate.formatToParts(now)
-        .map(({ type, value }) => type === 'day' || type === 'month' ? value.replace(/^0/, '') : value)
-        .join('');
 }
 
 async function checkDailyReset() {
@@ -424,7 +408,11 @@ function scheduleResetCheck() {
 
     const now = new Date();
     const nextReset = getNextResetInstant(now, state);
-    const delay = nextReset.getTime() - now.getTime() + 250;
+    // Refresh the calendar date at midnight even if progress resets later.
+    const midnight = state.resetTime === DEFAULT_RESET_TIME
+        ? nextReset
+        : getNextResetInstant(now, { timeZone: state.timeZone });
+    const delay = Math.min(nextReset, midnight) - now.getTime() + 250;
     resetTimer = setTimeout(async () => {
         await checkDailyReset();
         scheduleResetCheck();

@@ -79,6 +79,9 @@ export function decide(input, rows, base, random, now) {
     if (duplicate(name, url, gameId)) return fail('The name or link is already in the library.');
     const game = { id: gameId, name, url, category, description, cadence, source: url,
         checkedOn: new Date(now).toISOString().slice(0, 10) };
+    const original = games.get(gameId);
+    if (!original) game.addedAt = new Date(now).toISOString();
+    else if (original.addedAt) game.addedAt = original.addedAt;
     if (input.include === true) {
         game.defaultOrder = games.get(gameId)?.defaultOrder || Math.max(0, ...catalogue.map(g => g.defaultOrder || 0)) + 1;
     } else if (!catalogue.some(g => g.id !== gameId && g.defaultOrder)) {

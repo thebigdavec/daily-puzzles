@@ -8,19 +8,17 @@
     <meta name="description"
         content="A daily puzzle dashboard to save puzzle links, reorder your list, mark puzzles as played, and auto-reset progress every day.">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="main.css?v=34">
-    <link rel="stylesheet" href="library.css?v=3">
+    <link rel="stylesheet" href="main.css?v=35">
+    <link rel="stylesheet" href="library.css?v=4">
 </head>
 
 <body class="app">
     <div class="app-shell">
         <header class="app-header">
             <h1 class="app-title">Daily Puzzles</h1>
-            <p id="current-date" class="current-date">Loading date…</p>
         </header>
-        <div id="toolbar-sentinel" aria-hidden="true"></div>
-        <div id="toolbar" class="toolbar" inert role="group" aria-label="Puzzle controls">
-            <div class="actions">
+        <div id="toolbar" class="toolbar" inert>
+            <div class="actions" role="group" aria-label="Puzzle controls">
                 <button type="button" id="open-library" class="btn btn-pill btn-secondary">
                     <svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -28,14 +26,14 @@
                     </svg>
                     Library
                 </button>
-                <button type="button" onclick="openAddMenu()" class="btn btn-pill btn-add">
+                <button type="button" onclick="openAddMenu()" class="btn btn-pill btn-secondary">
                     <svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 5v14M5 12h14"></path>
                     </svg>
                     Add
                 </button>
-                <button type="button" onclick="openSettings()" class="btn btn-pill btn-settings">
+                <button type="button" onclick="openSettings()" class="btn btn-pill btn-secondary">
                     <svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="m9 3-.7 2.2-2 .8-2-.9-2 3.4 1.7 1.5-.3 2 .3 2L2.3 15l2 3.4 2-.9 2 .8L9 21h4l.7-2.2 2-.8 2 .9 2-3.4-1.7-1.5.3-2-.3-2 1.7-1.5-2-3.4-2 .9-2-.8L13 3Z"></path>
@@ -43,7 +41,7 @@
                     </svg>
                     Settings
                 </button>
-                <button type="button" onclick="resetManual()" class="btn btn-pill btn-reset">
+                <button type="button" onclick="resetManual()" class="btn btn-pill btn-secondary">
                     <svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M3 12a9 9 0 1 0 3-6.7"></path>
@@ -51,12 +49,14 @@
                     </svg>
                     Reset All
                 </button>
+            </div>
+            <div class="list-summary">
+                <p id="current-date" class="current-date">Loading date…</p>
                 <span id="progress-text" class="progress-text" role="status" aria-live="polite" aria-atomic="true">
                     <span id="progress-count" aria-hidden="true">0/0</span>
                     <span id="progress-label" class="screen-reader-only">0 of 0 visited today</span>
                 </span>
             </div>
-            <div class="toolbar-date"><span id="toolbar-date"></span></div>
         </div>
         <p id="storage-status" class="library-copy" role="alert" hidden></p>
         <p id="dashboard-status" class="dashboard-status" role="status" aria-live="polite" aria-atomic="true"></p>
@@ -439,7 +439,7 @@
     </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
-    <script type="module" src="script.js?v=46"></script>
+    <script type="module" src="script.js?v=48"></script>
 </body>
 
 </html>

@@ -69,11 +69,6 @@ export function dashboard(storage = makeStorage(), locks = makeLocks()) {
             open() {},
             matchMedia: () => ({ matches: true })
         },
-        IntersectionObserver: class {
-            constructor(run) { this.run = run; context.observers.push(this); }
-            observe(target) { this.target = target; }
-        },
-        observers: [],
         navigator: { locks },
         console: { error() {} },
         localStorage: storage,

@@ -184,6 +184,7 @@ export const LIBRARY_GAMES = [
   },
   {
     id: 'boreen',
+    addedAt: '2026-12-09T13:18:58Z',
     name: 'Boreen',
     url: 'https://boreen.co.uk/',
     category: 'Quiz',
@@ -193,6 +194,7 @@ export const LIBRARY_GAMES = [
   },
   {
     id: 'mergesaw',
+    addedAt: '2026-12-12T18:25:43Z',
     name: 'MergeSaw',
     url: 'https://mergesaw.com/',
     category: 'Visual',

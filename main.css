@@ -67,70 +67,48 @@ body.app {
   letter-spacing: -0.02em;
 }
 
-.current-date {
-  margin: 0.4rem 0 0;
-  color: var(--text-secondary);
-  font-size: 0.98rem;
-}
-
-#toolbar-sentinel {
-  height: 1px;
-  margin-bottom: -1px;
-}
-
 .toolbar {
   position: sticky;
   top: 0;
   z-index: 100001;
-  margin-bottom: 1.25rem;
-  padding: 0.65rem 0.25rem;
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0 0.75rem;
+  padding: 0.75rem;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
   border-radius: 1rem;
-  text-align: center;
-  transition: background-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.toolbar.is-stuck {
-  background-color: var(--card-bg);
   box-shadow: var(--card-shadow);
 }
 
 .toolbar .btn-pill {
-  border-radius: 0.3rem;
+  flex: 1;
+  justify-content: center;
+  border-radius: 0.6rem;
+  padding-inline: 0.4rem;
 }
 
-.toolbar-date {
-  display: grid;
-  overflow: hidden;
-  grid-template-rows: 0fr;
-  margin-top: 0;
-  opacity: 0;
-  visibility: hidden;
-  color: var(--text-secondary);
-  font-size: 0.8rem;
-  transition: grid-template-rows 0.2s ease, margin-top 0.2s ease, opacity 0.2s ease, visibility 0.2s;
+.list-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
 }
 
-.toolbar-date > span {
-  min-height: 0;
-  transform: translateY(-100%);
-  transition: transform 0.2s ease;
-}
-
-.is-stuck .toolbar-date {
-  grid-template-rows: 1fr;
-  margin-top: 0.4rem;
-  opacity: 1;
-  visibility: visible;
-}
-
-.is-stuck .toolbar-date > span {
-  transform: translateY(0);
+.current-date {
+  margin: 0;
+  font-size: clamp(0.75rem, 3.8vw, 1rem);
+  font-weight: 700;
+  line-height: 1.4;
 }
 
 .progress-text {
-  display: inline-flex;
-  align-items: center;
-  font-size: 0.85rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid color-mix(in oklab, var(--accent-color), transparent 68%);
+  border-radius: 0.55rem;
+  background: var(--accent-soft);
+  color: var(--accent-color);
+  font-size: 0.9rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -176,28 +154,6 @@ body.app {
   width: 1rem;
   height: 1rem;
   flex: 0 0 auto;
-}
-
-.btn-add {
-  background: var(--accent-soft);
-  border-color: color-mix(in oklab, var(--accent-color), transparent 72%);
-  color: var(--accent-color);
-}
-
-.btn-add:hover {
-  background: color-mix(in oklab, var(--accent-color), transparent 84%);
-}
-
-.btn-reset,
-.btn-settings {
-  color: var(--text-secondary);
-  border-color: color-mix(in oklab, var(--text-secondary), transparent 74%);
-  background: color-mix(in oklab, var(--text-secondary), transparent 92%);
-}
-
-.btn-reset:hover,
-.btn-settings:hover {
-  background: color-mix(in oklab, var(--text-secondary), transparent 86%);
 }
 
 .btn-primary {
@@ -962,10 +918,7 @@ hr {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .toolbar,
   .toolbar .btn-pill,
-  .toolbar-date,
-  .toolbar-date > span,
   .game-card,
   .puzzle-action-menu,
   .puzzle-dialog,
@@ -1053,23 +1006,24 @@ hr {
     gap: 1rem;
   }
 
-  .app-header {
-    margin-bottom: 0.25rem;
+  .toolbar {
+    margin-top: 0.75rem;
+    padding: 0.5rem;
+    gap: 0.6rem;
   }
   .actions {
     gap: 0.3rem;
   }
   .actions .btn-pill {
-    flex: 1;
     min-width: 2.75rem;
     flex-direction: column;
-    justify-content: center;
     gap: 0.2rem;
     padding: 0.4rem 0.2rem;
     font-size: 0.7rem;
   }
   .progress-text {
-    font-size: 0.75rem;
+    padding: 0.3rem 0.5rem;
+    font-size: 0.8rem;
   }
   .game-item {
     padding: 0.6rem;

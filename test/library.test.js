@@ -6,6 +6,7 @@ import {
     filterLibrary,
     hasPuzzle,
     initLibrary,
+    libraryCards,
     isInLibrary,
     openPuzzleSuggestion,
     puzzleUrlKey,
@@ -247,6 +248,7 @@ test('library matches block duplicate suggestions even under a different name', 
 
 test('adding keeps a library card in place, confirms success and allows retry after failure', async (t) => {
     const previousDocument = globalThis.document;
+    t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.parse('2026-12-16T13:18:57Z') });
     const fields = {};
     function node(tag = 'div') {
         return {
@@ -276,6 +278,11 @@ test('adding keeps a library card in place, confirms success and allows retry af
     } });
     fields['open-library'].listeners.click();
     const list = fields['library-games'];
+    assert.equal(list.children[1].dataset.gameId, 'boreen');
+    assert.equal(list.children[1].children[0].children[0].children[0].textContent, 'New');
+    t.mock.timers.tick(1000);
+    assert.equal(list.children[0].dataset.gameId, 'mergesaw');
+    assert.equal(list.children[1].dataset.gameId, 'wordle');
     const card = list.children[0];
     const button = card.children.at(-1);
     document.activeElement = button;
@@ -284,17 +291,33 @@ test('adding keeps a library card in place, confirms success and allows retry af
     assert.equal(button.disabled, true);
     assert.equal(button.textContent, '✓ Added');
     assert.equal(document.activeElement, card.children[1]);
-    assert.equal(fields['library-status'].textContent, `${LIBRARY_GAMES[0].name} added to your list.`);
+    assert.equal(fields['library-status'].textContent, `${games[0].name} added to your list.`);
     succeeds = false;
     const retryButton = list.children[1].children.at(-1);
     await retryButton.listeners.click();
     assert.equal(retryButton.disabled, false);
     assert.equal(games.length, 1);
     assert.match(fields['library-status'].textContent, /Please try again/);
+    fields['library-dialog'].listeners.close();
 });
 
 test('MergeSaw is a searchable library-only visual puzzle', () => {
     const game = filterLibrary('jigsaw', 'Visual').find(game => game.id === 'mergesaw');
     assert.equal(game.url, 'https://mergesaw.com/');
     assert.equal(game.defaultOrder, undefined);
+});
+
+test('new puzzles lead for exactly seven days, even when saved, without reordering the source', () => {
+    const now = Date.parse('2026-12-13T12:00:00Z');
+    const games = [
+        { id: 'saved', checkedOn: '2026-12-13' },
+        { id: 'expired', addedAt: '2026-12-06T12:00:00Z' },
+        { id: 'recent', addedAt: '2026-12-06T12:00:01Z' },
+        { id: 'newest', addedAt: '2026-12-13T11:00:00Z' },
+        { id: 'future', addedAt: '2026-12-14T12:00:00Z' }
+    ];
+    const cards = libraryCards(games, [games[0], games[3]], now);
+    assert.deepEqual(cards.map(card => card.game.id), ['newest', 'recent', 'expired', 'future', 'saved']);
+    assert.deepEqual(cards.map(card => card.isNew), [true, true, false, false, false]);
+    assert.equal(games[0].id, 'saved');
 });
