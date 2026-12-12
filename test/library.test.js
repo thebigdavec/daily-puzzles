@@ -292,3 +292,9 @@ test('adding keeps a library card in place, confirms success and allows retry af
     assert.equal(games.length, 1);
     assert.match(fields['library-status'].textContent, /Please try again/);
 });
+
+test('MergeSaw is a searchable library-only visual puzzle', () => {
+    const game = filterLibrary('jigsaw', 'Visual').find(game => game.id === 'mergesaw');
+    assert.equal(game.url, 'https://mergesaw.com/');
+    assert.equal(game.defaultOrder, undefined);
+});

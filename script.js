@@ -1,5 +1,5 @@
-import { DEFAULT_GAMES } from './library-games.js?v=5';
-import { hasPuzzle, initLibrary, isInLibrary, openPuzzleSuggestion } from './library.js?v=7';
+import { DEFAULT_GAMES } from './library-games.js?v=6';
+import { hasPuzzle, initLibrary, loadCatalogue, isInLibrary, openPuzzleSuggestion } from './library.js?v=9';
 import {
     DEFAULT_RESET_TIME,
     DEVICE_TIME_ZONE,
@@ -47,6 +47,10 @@ async function init() {
         input.addEventListener('input', () => input.setCustomValidity(''));
     });
 
+    const toolbar = document.getElementById('toolbar');
+    toolbar.inert = true;
+    await loadCatalogue();
+    toolbar.inert = false;
     if (!loadData()) {
         render();
         return;

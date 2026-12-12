@@ -79,6 +79,7 @@ export function dashboard(storage = makeStorage(), locks = makeLocks()) {
         localStorage: storage,
         setTimeout(run, delay) { timers.push({ run, delay }); return timers.length; },
         clearTimeout() {},
+        async loadCatalogue() {},
         initLibrary(options) { context.library = options; }
     };
     runInNewContext(`${source}

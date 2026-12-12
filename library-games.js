@@ -190,6 +190,15 @@ export const LIBRARY_GAMES = [
     description: 'Give unusual correct answers to seven daily trivia questions to travel further across England.',
     source: 'https://boreen.co.uk/how-to-play',
     checkedOn: '2026-12-09'
+  },
+  {
+    id: 'mergesaw',
+    name: 'MergeSaw',
+    url: 'https://mergesaw.com/',
+    category: 'Visual',
+    description: 'Swap jigsaw pieces to reveal the daily picture. Matching pieces snap together and move as a group.',
+    source: 'https://mergesaw.com/',
+    checkedOn: '2026-12-12'
   }
 ].map(game => ({
   cadence: 'New puzzle daily',

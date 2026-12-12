@@ -1,4 +1,5 @@
-import { LIBRARY_GAMES } from './library-games.js?v=5';
+import { endpoint, request } from './suggestions.js';
+import { DEFAULT_GAMES, LIBRARY_GAMES } from './library-games.js?v=6';
 
 export function puzzleUrlKey(value) {
     try {
@@ -60,6 +61,24 @@ export function openPuzzleSuggestion(game) {
     form.closest('details').open = true;
     document.getElementById('open-library').click();
     document.getElementById('suggest-notes').focus();
+}
+
+export async function loadCatalogue() {
+    if (!endpoint) return;
+    try {
+        const { games } = await request('list');
+        if (!games.some(game => game.defaultOrder) || games.some(game => !puzzleUrlKey(game.url))) {
+            throw new Error('Invalid catalogue');
+        }
+        LIBRARY_GAMES.splice(0, LIBRARY_GAMES.length, ...games);
+        DEFAULT_GAMES.splice(0, DEFAULT_GAMES.length, ...games
+            .filter(game => game.defaultOrder)
+            .sort((a, b) => a.defaultOrder - b.defaultOrder)
+            .map(({ id, name, url }) => ({ id, name, url })));
+    } catch {
+        document.getElementById('library-warning').textContent =
+            'The latest library is unavailable. Showing built-in puzzles.';
+    }
 }
 
 export function initLibrary({ getGames, addGame }) {
@@ -157,23 +176,37 @@ export function initLibrary({ getGames, addGame }) {
     category.addEventListener('change', renderLibrary);
     document
         .getElementById('suggest-puzzle-form')
-        .addEventListener('submit', (event) => {
+        .addEventListener('submit', async event => {
             event.preventDefault();
+            const form = event.currentTarget;
+            const button = form.querySelector('button');
             const feedback = document.getElementById('suggest-status');
+            const fallback = document.getElementById('suggest-fallback');
+            fallback.hidden = true;
+            const name = document.getElementById('suggest-name').value.trim();
+            const url = document.getElementById('suggest-url').value;
+            const notes = document.getElementById('suggest-notes').value.trim();
+            let email;
             try {
-                const email = suggestionEmail(
-                    document.getElementById('suggest-name').value,
-                    document.getElementById('suggest-url').value,
-                    document.getElementById('suggest-notes').value
-                );
-                document.getElementById('suggest-email-text').value =
-                    email.body;
-                document.getElementById('suggest-fallback').hidden = false;
-                feedback.textContent =
-                    'Your email draft is ready. Send it from your email app to submit your suggestion.';
-                window.location.href = email.href;
+                email = suggestionEmail(name, url, notes);
+                button.disabled = true;
+                feedback.textContent = 'Sending suggestion…';
+                await request('suggest', {
+                    name, url: new URL(url).href, notes,
+                    confirmed: document.getElementById('suggest-confirm').checked,
+                    website: form.elements.website.value
+                });
+                feedback.textContent = 'Thank you! Your suggestion has been sent to Dave for review.';
+                form.reset();
             } catch (error) {
                 feedback.textContent = error.message;
+                if (email) {
+                    document.getElementById('suggest-email-text').value = email.body;
+                    document.getElementById('email-link').href = email.href;
+                    fallback.hidden = false;
+                }
+            } finally {
+                button.disabled = false;
             }
         });
 }

@@ -2,7 +2,7 @@
 
 Daily Puzzles is a small, browser-based dashboard for keeping a personal list of the puzzles you play each day. Add puzzle links, work through them in any order, and let the dashboard clear your opened state when your chosen puzzle day begins.
 
-It is intentionally a static site: there is no build step, account, server, or database. Your list and progress stay in your browser. The date shows “Loading date…” until the dashboard has loaded your settings.
+GitHub Pages serves the static frontend without a build step. Personal lists and progress stay in the browser. A dedicated n8n workflow handles the shared catalogue, suggestions and approval emails.
 
 ## What it does
 
@@ -10,7 +10,7 @@ It is intentionally a static site: there is no build step, account, server, or d
 - Offers a searchable **Library** of free browser puzzles, with category filters and an **Add to my list** button. Games already in your list, including muted games, cannot be added twice.
 - Includes daily releases and unlimited games that suit a once-a-day routine.
 - Includes **Suggest for library** in the action menu for puzzles outside the library, opening the suggestion form with its name and link filled in.
-- Lets visitors suggest puzzles by preparing an email to `dave@davecollison.dev`. Visitors send the draft from their email app; suggestions do not publish automatically.
+- **Submit suggestion** sends the details to Dave for review. If the service is unavailable, the visitor can email a copy manually.
 - Lets you add your own HTTP or HTTPS puzzle links using a name and link. Enter submits the Add form, missing or invalid fields receive browser validation, and a visible message confirms a successful addition.
 - Lets you rename a puzzle, change its link, or mute it temporarily; muted puzzles remain available through the three-dot action menu.
 - Offers **Copy link** and **Share link** in each puzzle’s action menu, with a copyable link when clipboard access or native sharing is unavailable.
@@ -27,7 +27,7 @@ It is intentionally a static site: there is no build step, account, server, or d
 
 ## Default list
 
-Puzzle details live once, in `library-games.js`. Give a library entry a positive integer `defaultOrder` to include it in the default list: `1` appears first, `2` second, and so on. Each position must be unique. Leave `defaultOrder` out for puzzles available only in the library.
+The shared library loads at startup. New lists and resets use numbered default positions. The built-in catalogue in `library-games.js` provides the initial entries and a fallback during service outages. Use Library admin for ongoing changes.
 
 New lists and **Use default list** use those entries in numbered order. Existing personal lists keep their saved names, links and order until the user restores defaults.
 
@@ -51,7 +51,7 @@ python3 -m http.server 8000
 
 Open [http://localhost:8000](http://localhost:8000) in a modern browser.
 
-Opening `index.html` directly may work in some browsers, but using a local server is recommended because the app uses JavaScript modules.
+Opening `index.html` directly may work in some browsers, but using a local server is recommended because the app uses JavaScript modules. Local previews use `/api/puzzles` and cannot trigger production email. A plain static server displays the fallback catalogue.
 
 ## Daily reset behaviour
 
@@ -65,7 +65,7 @@ The scheduler uses browser-native `Date` and `Intl` APIs, so it works in Safari 
 
 ## Data and privacy
 
-All application state is stored locally in the browser under the `puzzle_dashboard_v3` localStorage key. Clearing site data or local storage resets the dashboard to its default puzzles. Use **Export** in Settings to keep a portable backup of a puzzle list, including an empty list; **Import** accepts that version 1 JSON backup on this or another device. Import accepts files up to 1 MB and asks before replacing your list and clearing progress and the Bin. A backup containing any invalid puzzle or repeated puzzle ID is rejected in full, leaving your current list and progress untouched. Backups contain puzzle links and mute dates, not reset settings or played progress.
+Personal dashboard state is stored locally in the browser under the `puzzle_dashboard_v3` localStorage key. Clearing site data or local storage resets the dashboard to its default puzzles. Use **Export** in Settings to keep a portable backup of a puzzle list, including an empty list; **Import** accepts that version 1 JSON backup on this or another device. Import accepts files up to 1 MB and asks before replacing your list and clearing progress and the Bin. A backup containing any invalid puzzle or repeated puzzle ID is rejected in full, leaving your current list and progress untouched. Backups contain puzzle links and mute dates, not reset settings or played progress.
 
 Loading saved data does not write it back. Read or write failures show an error and preserve the stored data. Saves use browser Web Locks to serialise writes across tabs and check that the saved copy is still current before replacing it.
 
@@ -80,7 +80,7 @@ Use a current Chrome, Edge, Firefox or Safari with ES modules, native `<dialog>`
 Run dashboard, catalogue, search, duplicate-link, email-draft, reset and automatic settings-save checks with Node.js 22 or newer:
 
 ```sh
-node --test test/dashboard.test.js test/library.test.js test/settings.test.js
+node --test test/*.test.js
 ```
 
 The checks cover storage failures, stale and simultaneous tab saves, fast settings changes, empty-list removal and restoration, long mute timers, puzzle-link behaviour, shared active/muted popovers, keyboard reorder boundaries and persistence, field validation, manual-reset card preservation, accessible opened labels, duplicate matching, generated category choices, catalogue filters, suggestions, reset boundaries, distant time zones and both daylight-saving transitions. The focused reset-schedule checks can also run in a browser. Serve the project locally, then open:
@@ -99,7 +99,7 @@ The page reports either **All reset schedule tests passed** or the failing asser
 | `main.css`                    | Dashboard layout, responsive styling, and interaction states.                |
 | `script.js`                   | UI rendering, local persistence, puzzle management, and scheduling.          |
 | `library-games.js`            | Curated catalogue, publisher evidence and review dates.                      |
-| `library.js`                  | Library search, personal-list additions and suggestion email drafts.         |
+| `library.js`                  | Library search, personal-list additions and suggestions.         |
 | `library.css`                 | Responsive library layout.                                                   |
 | `reset-schedule.js`           | Time-zone-aware puzzle-day and next-reset calculations.                      |
 | `test/dashboard.test.js`      | Storage, concurrency, empty-list, mute-timer and puzzle-link regressions.    |
@@ -113,20 +113,17 @@ The page reports either **All reset schedule tests passed** or the failing asser
 
 ## Reviewing suggestions
 
-Suggestions arrive by email to **dave@davecollison.dev**. There is no admin approval button; adding an approved suggestion means updating the catalogue and publishing the site.
+1. Open the private link sent to **dave@davecollison.dev**. It works for that suggestion for 14 days, until publication or rejection. Keep the link private.
+2. Check the game, choose a category, write a public description and set the frequency. **Include in the default list** is optional. Visitor notes stay private.
+3. Choose **Publish to library** or **Reject suggestion**. Visitors see changes on their next page load. Existing personal lists stay intact.
 
-1. Open the suggested game and check that it is free to play, works in a browser, has a simple HTTP(S) link and suits a daily routine. Optional accounts, paid extras and archives are fine. Unlimited games are also welcome when they suit a once-a-day routine.
-2. Add an entry to the `LIBRARY_GAMES` array in `library-games.js`, before the closing `].map(...)`. Include a unique `id`, `name`, `url`, `category`, short `description`, publisher information URL in `source`, and the date you checked it in `checkedOn` (`YYYY-MM-DD`). Reuse a suitable category from the catalogue; the filter options are generated automatically.
-3. Format the changed file and run `node --test test/library.test.js`. Check the new entry in the local library view.
-4. Publish the updated site to GitHub Pages. The new entry becomes available to visitors after publication; their personal lists stay in local storage.
+To manage all suggestions and games, open **Library → Library admin → Email me a sign-in link**. The link goes only to the owner, expires after one hour and is replaced by a new request. Requests are limited to one per ten minutes. **Add puzzle** creates an entry directly. Select an existing puzzle to edit or remove it.
 
-For help, paste the emailed suggestion into Codex and say **“Add this to the library.”** Codex can check the game and make the catalogue change for you.
+## Workflow maintenance
 
-Catalogue entries carry their own `checkedOn` dates. Those dates record editorial checks; availability may change.
+The Daily Puzzles library workflow uses a separate n8n Data Table with string columns `slot` and `record`. Pending records include private notes and review tokens. Approval and rejection replace the pending record. Expired items remain in the owner queue. Access to the table grants access to private links. Keep execution saving disabled for success, failure, manual runs and progress. The form limits suggestions globally to three per minute and twenty per day. These checks use a snapshot and simultaneous requests can race. A Gmail failure after saving leaves an item in the queue.
 
-Games already in the library cannot be suggested through the form; matching uses the puzzle link, even if its name has changed.
-
-There is no server-side suggestion storage. The form prepares an email and provides copyable text if no email handler opens. Preparing a draft does not prove that it was sent or received.
+To rebuild the workflow, run `node backend/workflow.mjs TABLE_ID GMAIL_CREDENTIAL_ID > /private/tmp/daily-puzzles.json` and import into an unpublished draft. The generator embeds the built-in games. Check the table, Gmail sender, recipient, webhook origin, path and retention settings before publishing. Avoid activating two workflows with the same path. To roll back, restore the previous version in n8n or unpublish the workflow. The site falls back to the built-in games and manual email if unavailable. Preserve the table when rolling back.
 
 ## Publishing
 

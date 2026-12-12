@@ -80,9 +80,9 @@
     font-weight: 800;
 }
 .library-suggest {
-    margin-top: 1rem;
-    border-top: 1px solid var(--border-color);
-    padding-top: 1rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 1rem;
 }
 .library-suggest summary {
     cursor: pointer;
@@ -152,3 +152,10 @@
 @media (max-width: 360px) {
     .library-filters { grid-template-columns: minmax(0, 1fr); }
 }
+
+#review[hidden], #private[hidden], #discard[hidden], #login[hidden] { display: none; }
+#review .form-field, #admin .form-field { min-width: 0; }
+#review .input-field, #admin .input-field { min-width: 0; font-size: 1rem; }
+#notes { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0; }
+#review h2, #queue button { overflow-wrap: anywhere; }
+#discard { color: var(--danger-color); }

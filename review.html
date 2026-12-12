@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex">
+    <title>Review puzzle · Daily Puzzles</title>
+    <link rel="icon" href="favicon.svg">
+    <link rel="stylesheet" href="main.css?v=34">
+    <link rel="stylesheet" href="library.css?v=3">
+</head>
+<body class="app">
+    <main class="app-shell">
+        <a class="library-link" href="./">← Daily Puzzles</a>
+        <h1 class="app-title">Library admin</h1>
+        <p id="result" role="status">Loading suggestion…</p>
+        <button id="login" class="btn btn-primary" hidden>Email me a sign-in link</button>
+        <section id="admin" hidden>
+            <h2>Pending suggestions</h2>
+            <div id="queue" class="form-grid"></div>
+            <h2>Published puzzles</h2>
+            <div class="form-grid">
+                <button id="add" class="btn btn-primary">+ Add puzzle</button>
+                <label class="form-field">Edit a puzzle
+                    <select id="published" class="input-field"></select>
+                </label>
+            </div>
+        </section>
+        <form id="review" class="form-grid" hidden>
+            <h2 id="title"></h2>
+            <aside class="library-card" id="private">
+                <strong>Private suggestion notes</strong>
+                <p class="library-copy" id="notes"></p>
+            </aside>
+            <label class="form-field">Puzzle name
+                <input class="input-field" name="name" maxlength="100" required>
+            </label>
+            <label class="form-field">Puzzle link
+                <input class="input-field" name="url" type="url" maxlength="500" required>
+            </label>
+            <a id="try" class="library-link" target="_blank" rel="noopener noreferrer">Try puzzle ↗</a>
+            <label class="form-field">Category
+                <input class="input-field" name="category" list="categories" maxlength="40"
+                    placeholder="Choose or type a category" required>
+                <datalist id="categories"></datalist>
+            </label>
+            <label class="form-field">Public description
+                <textarea class="input-field" rows="3" name="description" maxlength="240"
+                    placeholder="How do you play?" required></textarea>
+            </label>
+            <label class="form-field">Frequency
+                <select class="input-field" name="cadence">
+                    <option>New puzzle daily</option>
+                    <option>Unlimited • play once daily</option>
+                </select>
+            </label>
+            <label class="library-check">
+                <input type="checkbox" name="include">
+                Include in the default list for new visitors and resets
+            </label>
+            <label class="library-check">
+                <input type="checkbox" required>
+                I’ve checked that it’s free to play in a browser and suits a daily routine.
+            </label>
+            <button class="btn btn-primary" type="submit">Publish to library</button>
+            <button class="btn btn-secondary" type="button" id="discard">Reject suggestion</button>
+            <p id="feedback" role="status"></p>
+        </form>
+    </main>
+    <script type="module" src="review.js"></script>
+</body>
+</html>
