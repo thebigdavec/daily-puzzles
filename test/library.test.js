@@ -50,20 +50,37 @@ test('restoring defaults uses library order without changing the catalogue or sa
     assert.ok(DEFAULT_GAMES.every((game) => Object.keys(game).sort().join(',') === 'id,name,url'));
 });
 
+const libraryHtml = readFileSync(new URL('../library/index.html', import.meta.url), 'utf8');
+
+test('the library and dashboard link to each other under the GitHub Pages project path', () => {
+    const home = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const root = new URL('https://thebigdavec.github.io/daily-puzzles/');
+    const page = new URL(home.match(/<a href="([^"]+)" id="open-library"/)[1], root);
+    assert.equal(page.pathname, '/daily-puzzles/library/');
+    assert.doesNotMatch(home, /library-dialog/);
+    const targets = [...libraryHtml.matchAll(/(?:href|src)="([^"]+)"/g)]
+        .map(match => new URL(match[1], page).pathname);
+    for (const path of ['', 'review.html', 'main.css', 'library.css', 'favicon.svg', 'script.js']) {
+        assert.ok(targets.includes(root.pathname + path), path);
+    }
+});
+
 test('category choices come from the catalogue, with All categories kept first', (t) => {
-    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-    const select = html.match(/<select id="library-category"[\s\S]*?<\/select>/)[0];
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const select = libraryHtml.match(/<select id="library-category"[\s\S]*?<\/select>/)[0];
     assert.equal([...select.matchAll(/<option/g)].length, 1);
     const options = [{ value: '', textContent: 'All categories' }];
     const fields = {};
     const previousDocument = globalThis.document;
     globalThis.document = {
         createElement(tag) {
-            return { tag, get value() { return this.textContent; } };
+            return { tag, dataset: {}, append() {}, setAttribute() {}, addEventListener() {}, get value() { return this.textContent; } };
         },
         getElementById(id) {
             return fields[id] ||= {
-                append(option) { options.push(option); },
+                value: '',
+                replaceChildren() {},
+                append(option) { if (id === 'library-category') options.push(option); },
                 addEventListener() {}
             };
         }
@@ -195,12 +212,6 @@ test('suggesting a saved puzzle prefills the form and clears the previous draft'
         },
         closest: () => details
     };
-    let opened = false;
-    fields['open-library'] = {
-        click() {
-            opened = true;
-        }
-    };
     let focused = false;
     fields['suggest-notes'].focus = () => {
         focused = true;
@@ -224,7 +235,7 @@ test('suggesting a saved puzzle prefills the form and clears the previous draft'
     assert.equal(fields['suggest-status'].textContent, '');
     assert.equal(fields['suggest-fallback'].hidden, true);
     assert.equal(fields['suggest-email-text'].value, '');
-    assert.ok(details.open && opened && focused);
+    assert.ok(details.open && focused);
 });
 
 test('library matches block duplicate suggestions even under a different name', () => {
@@ -259,7 +270,6 @@ test('adding keeps a library card in place, confirms success and allows retry af
             setAttribute(name, value) { this.attributes[name] = value; },
             addEventListener(name, run) { this.listeners[name] = run; },
             focus() { document.activeElement = this; },
-            showModal() { this.open = true; },
             dataset: {}
         };
     }
@@ -271,12 +281,11 @@ test('adding keeps a library card in place, confirms success and allows retry af
     t.after(() => { globalThis.document = previousDocument; });
     const games = [];
     let succeeds = true;
-    initLibrary({ getGames: () => games, addGame: async (game) => {
+    const renderLibrary = initLibrary({ getGames: () => games, addGame: async (game) => {
         if (!succeeds) return false;
         games.push(game);
         return true;
     } });
-    fields['open-library'].listeners.click();
     const list = fields['library-games'];
     assert.equal(list.children[1].dataset.gameId, 'boreen');
     assert.equal(list.children[1].children[0].children[0].children[0].textContent, 'New');
@@ -298,7 +307,10 @@ test('adding keeps a library card in place, confirms success and allows retry af
     assert.equal(retryButton.disabled, false);
     assert.equal(games.length, 1);
     assert.match(fields['library-status'].textContent, /Please try again/);
-    fields['library-dialog'].listeners.close();
+    renderLibrary();
+    const saved = list.children.find(item => item.dataset.gameId === games[0].id);
+    assert.equal(saved.children[0].children[1].href, games[0].url);
+    assert.equal(saved.children[1].children[0].disabled, true);
 });
 
 test('MergeSaw is a searchable library-only visual puzzle', () => {

@@ -1,12 +1,26 @@
-.library-dialog {
-    overflow: hidden;
-    max-height: calc(100dvh - 2rem);
-    width: min(76rem, calc(100% - 2rem));
-    max-width: 76rem;
+.library-page {
+    width: min(100%, 76rem);
 }
-.library-dialog::backdrop {
-    background: rgba(5, 12, 28, 0.68);
-    backdrop-filter: blur(3px);
+.library-header {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+}
+.library-header .app-title {
+    font-size: clamp(1.15rem, 5vw, 2rem);
+}
+.library-header .btn-pill {
+    padding-inline: 0.85rem;
+}
+#open-library, .library-header a {
+    text-decoration: none;
+}
+#library-status, .library-header #storage-status {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 0.9rem;
+}
+.library-page .form-field, .library-page .input-field {
+    min-width: 0;
 }
 .library-copy {
     color: var(--text-secondary);
@@ -32,7 +46,8 @@
     border-radius: 1rem;
     background: var(--card-bg);
 }
-.library-card h3 {
+.library-card h2 {
+    font-size: 1.17rem;
     margin: 0.3rem 0 0;
 }
 .library-card-title {
@@ -113,7 +128,7 @@
 .library-suggest textarea {
     resize: vertical;
 }
-.library-dialog :focus-visible {
+.library-page :focus-visible {
     outline: 2px solid var(--accent-color);
     outline-offset: 3px;
 }
@@ -129,25 +144,6 @@
     }
 }
 
-.library-dialog .dialog-panel {
-    display: flex;
-    flex-direction: column;
-    max-height: calc(100dvh - 2rem);
-    padding: 0;
-    gap: 0;
-}
-.library-dialog .dialog-header {
-    flex: 0 0 auto;
-    align-items: center;
-    padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--border-color);
-}
-.library-body {
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 1rem;
-}
 .library-link {
     display: inline-flex;
     align-items: center;

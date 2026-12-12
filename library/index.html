@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Puzzle library · Daily Puzzles</title>
+    <meta name="description" content="Browse free browser puzzles by category, try a game and add favourites to your daily list.">
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../main.css?v=35">
+    <link rel="stylesheet" href="../library.css?v=5">
+</head>
+
+<body class="app">
+    <main class="app-shell library-page">
+        <header class="toolbar library-header">
+            <h1 class="app-title">Puzzle library</h1>
+            <a class="btn btn-pill btn-secondary" href="../">← My list</a>
+            <div id="library-status" role="status">Loading puzzles…</div>
+            <p id="storage-status" class="library-copy" role="alert" hidden></p>
+        </header>
+        <div id="library-content" inert>
+            <details class="library-suggest">
+                <summary>Suggest a daily puzzle</summary>
+                <p class="library-copy">
+                    Know a good one? Send it to Dave for review.
+                    Suggestions are checked before they join the
+                    library.
+                </p>
+                <form id="suggest-puzzle-form">
+                    <input name="website" hidden tabindex="-1" autocomplete="off">
+                    <label class="form-field" for="suggest-name"
+                        ><span class="field-label">Puzzle name</span
+                        ><input
+                            id="suggest-name"
+                            class="input-field"
+                            required
+                            maxlength="100"
+                    /></label>
+                    <label class="form-field" for="suggest-url"
+                        ><span class="field-label">Puzzle link</span
+                        ><input
+                            id="suggest-url"
+                            class="input-field"
+                            type="url"
+                            placeholder="https://…"
+                            required
+                            maxlength="500"
+                    /></label>
+                    <label class="form-field" for="suggest-notes"
+                        ><span class="field-label"
+                            >What do you like about it? (optional)</span
+                        ><textarea
+                            id="suggest-notes"
+                            class="input-field"
+                            rows="3"
+                            maxlength="1000"
+                        ></textarea>
+                    </label>
+                    <label class="library-check"
+                        ><input
+                            id="suggest-confirm"
+                            type="checkbox"
+                            required
+                        />
+                        It is free to play in a browser and suits a
+                        daily routine.</label
+                    >
+                    <button type="submit" class="btn btn-primary">
+                        Submit suggestion
+                    </button>
+                </form>
+                <p class="library-copy">
+                    Your notes go to Dave for review and stay private.
+                </p>
+                <p
+                    id="suggest-status"
+                    class="library-copy"
+                    role="status"
+                ></p>
+                <div id="suggest-fallback" hidden>
+                    <p class="library-copy">
+                        You can also <a class="library-link" id="email-link">email Dave</a>
+                        or copy these details to dave@davecollison.dev.
+                    </p>
+                    <textarea
+                        id="suggest-email-text"
+                        class="input-field"
+                        rows="7"
+                        readonly
+                        aria-label="Suggestion email to copy"
+                    ></textarea>
+                </div>
+            </details>
+            <div class="library-filters">
+                <label class="form-field" for="library-search">
+                    <span class="field-label">Search puzzles</span>
+                    <input
+                        id="library-search"
+                        type="search"
+                        class="input-field"
+                        placeholder="Name or description…"
+                    />
+                </label>
+                <label class="form-field" for="library-category">
+                    <span class="field-label">Category</span>
+                    <select id="library-category" class="input-field">
+                        <option value="">All categories</option>
+                    </select>
+                </label>
+            </div>
+            <p
+                id="library-count"
+                class="library-copy"
+                role="status"
+            ></p>
+            <div id="library-warning" class="library-copy" role="status"></div>
+            <div id="library-games" class="library-games"></div>
+
+            <a class="library-link" href="../review.html">Library admin</a>
+        </div>
+    </main>
+    <script type="module" src="../script.js?v=50"></script>
+</body>
+
+</html>

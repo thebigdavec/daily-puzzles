@@ -9,7 +9,7 @@
         content="A daily puzzle dashboard to save puzzle links, reorder your list, mark puzzles as played, and auto-reset progress every day.">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="main.css?v=35">
-    <link rel="stylesheet" href="library.css?v=4">
+    <link rel="stylesheet" href="library.css?v=5">
 </head>
 
 <body class="app">
@@ -19,13 +19,13 @@
         </header>
         <div id="toolbar" class="toolbar" inert>
             <div class="actions" role="group" aria-label="Puzzle controls">
-                <button type="button" id="open-library" class="btn btn-pill btn-secondary">
+                <a href="library/" id="open-library" class="btn btn-pill btn-secondary">
                     <svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 6v15M12 6C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2Z"></path>
                     </svg>
                     Library
-                </button>
+                </a>
                 <button type="button" onclick="openAddMenu()" class="btn btn-pill btn-secondary">
                     <svg class="action-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -284,133 +284,6 @@
             </div>
         </dialog>
 
-        <dialog
-            id="library-dialog"
-            class="puzzle-dialog library-dialog"
-            aria-labelledby="library-title"
-        >
-            <div class="dialog-panel">
-                <div class="dialog-header">
-                    <div>
-                        <h2 id="library-title">Puzzle library</h2>
-                        <p id="library-status" role="status" aria-live="polite" aria-atomic="true"></p>
-                    </div>
-                    <button
-                        type="button"
-                        id="close-library"
-                        class="close-control"
-                        aria-label="Close puzzle library"
-                    >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
-                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <line x1="18" y1="6" x2="6" y2="18"></line>
-                            <line x1="6" y1="6" x2="18" y2="18"></line>
-                        </svg>
-                    </button>
-                </div>
-                <div class="library-body">
-                    <details class="library-suggest">
-                        <summary>Suggest a daily puzzle</summary>
-                        <p class="library-copy">
-                            Know a good one? Send it to Dave for review.
-                            Suggestions are checked before they join the
-                            library.
-                        </p>
-                        <form id="suggest-puzzle-form">
-                            <input name="website" hidden tabindex="-1" autocomplete="off">
-                            <label class="form-field" for="suggest-name"
-                                ><span class="field-label">Puzzle name</span
-                                ><input
-                                    id="suggest-name"
-                                    class="input-field"
-                                    required
-                                    maxlength="100"
-                            /></label>
-                            <label class="form-field" for="suggest-url"
-                                ><span class="field-label">Puzzle link</span
-                                ><input
-                                    id="suggest-url"
-                                    class="input-field"
-                                    type="url"
-                                    placeholder="https://…"
-                                    required
-                                    maxlength="500"
-                            /></label>
-                            <label class="form-field" for="suggest-notes"
-                                ><span class="field-label"
-                                    >What do you like about it? (optional)</span
-                                ><textarea
-                                    id="suggest-notes"
-                                    class="input-field"
-                                    rows="3"
-                                    maxlength="1000"
-                                ></textarea>
-                            </label>
-                            <label class="library-check"
-                                ><input
-                                    id="suggest-confirm"
-                                    type="checkbox"
-                                    required
-                                />
-                                It is free to play in a browser and suits a
-                                daily routine.</label
-                            >
-                            <button type="submit" class="btn btn-primary">
-                                Submit suggestion
-                            </button>
-                        </form>
-                        <p class="library-copy">
-                            Your notes go to Dave for review and stay private.
-                        </p>
-                        <p
-                            id="suggest-status"
-                            class="library-copy"
-                            role="status"
-                        ></p>
-                        <div id="suggest-fallback" hidden>
-                            <p class="library-copy">
-                                You can also <a class="library-link" id="email-link">email Dave</a>
-                                or copy these details to dave@davecollison.dev.
-                            </p>
-                            <textarea
-                                id="suggest-email-text"
-                                class="input-field"
-                                rows="7"
-                                readonly
-                                aria-label="Suggestion email to copy"
-                            ></textarea>
-                        </div>
-                    </details>
-                    <div class="library-filters">
-                        <label class="form-field" for="library-search">
-                            <span class="field-label">Search puzzles</span>
-                            <input
-                                id="library-search"
-                                type="search"
-                                class="input-field"
-                                placeholder="Name or description…"
-                            />
-                        </label>
-                        <label class="form-field" for="library-category">
-                            <span class="field-label">Category</span>
-                            <select id="library-category" class="input-field">
-                                <option value="">All categories</option>
-                            </select>
-                        </label>
-                    </div>
-                    <p
-                        id="library-count"
-                        class="library-copy"
-                        role="status"
-                    ></p>
-                    <div id="library-warning" class="library-copy" role="status"></div>
-                    <div id="library-games" class="library-games"></div>
-
-                    <a class="library-link" href="review.html">Library admin</a>
-                </div>
-            </div>
-        </dialog>
-
         <div id="game-list" class="game-list">
             <!-- Items injected by JS -->
         </div>
@@ -439,7 +312,7 @@
     </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
-    <script type="module" src="script.js?v=48"></script>
+    <script type="module" src="script.js?v=50"></script>
 </body>
 
 </html>

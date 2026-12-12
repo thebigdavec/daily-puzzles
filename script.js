@@ -1,5 +1,5 @@
 import { DEFAULT_GAMES } from './library-games.js?v=7';
-import { hasPuzzle, initLibrary, loadCatalogue, isInLibrary, openPuzzleSuggestion } from './library.js?v=10';
+import { hasPuzzle, initLibrary, loadCatalogue, isInLibrary, openPuzzleSuggestion } from './library.js?v=12';
 import {
     DEFAULT_RESET_TIME,
     DEVICE_TIME_ZONE,
@@ -35,7 +35,41 @@ let savedData;
 let savedState = JSON.stringify(state);
 let lastWrite;
 
+async function initLibraryPage() {
+    await loadCatalogue();
+    let readable = loadData();
+    const renderLibrary = initLibrary({
+        getGames: () => state.games,
+        async addGame(game) {
+            if (!readable) return false;
+            if (hasPuzzle(state.games, game)) {
+                return true;
+            }
+            state.games.push({ id: game.id, name: game.name, url: game.url });
+            return saveData();
+        }
+    });
+    document.getElementById('library-content').inert = false;
+    const suggestionId = new URLSearchParams(location.hash.slice(1)).get('suggest');
+    if (suggestionId) {
+        history.replaceState(null, '', location.pathname);
+        const game = state.games.find(game => game.id === suggestionId);
+        if (game && !isInLibrary(game.url)) openPuzzleSuggestion(game);
+    }
+    function refreshList() {
+        readable = loadData();
+        renderLibrary();
+    }
+    window.addEventListener('storage', event => {
+        if (event.key === STORAGE_KEY || event.key === null) refreshList();
+    });
+    window.addEventListener('pageshow', event => {
+        if (event.persisted) refreshList();
+    });
+}
+
 async function init() {
+    if (document.querySelector('.library-page')) return initLibraryPage();
     initDialogViewport();
     document.getElementById('add-puzzle-form').addEventListener('submit', (event) => {
         event.preventDefault();
@@ -54,24 +88,18 @@ async function init() {
         render();
         return;
     }
+    window.addEventListener('pageshow', async event => {
+        if (event.persisted && loadData()) {
+            await checkDailyReset();
+            refreshDashboard();
+        }
+    });
     window.addEventListener('storage', async (event) => {
         if (event.storageArea === localStorage && (event.key === STORAGE_KEY || event.key === null)) {
             if (loadData()) {
                 await checkDailyReset();
                 refreshDashboard();
             }
-        }
-    });
-    initLibrary({
-        getGames: () => state.games,
-        async addGame(game) {
-            if (hasPuzzle(state.games, game)) {
-                return true;
-            }
-            state.games.push({ id: game.id, name: game.name, url: game.url });
-            if (!(await saveData())) return false;
-            render();
-            return true;
         }
     });
     await checkDailyReset();
@@ -214,7 +242,7 @@ async function saveData() {
         console.error('Failed to save puzzles.', error);
         state = JSON.parse(savedState);
         loadData();
-        refreshDashboard();
+        if (!document.querySelector('.library-page')) refreshDashboard();
         showStorageError(conflict
             ? 'Another tab changed your puzzles. The latest data has been loaded. Please try your change again.'
             : 'Could not save changes on this device. Your last saved data has been kept. Please try again.');
@@ -226,7 +254,8 @@ function showStorageError(message) {
     const status = document.getElementById('storage-status');
     status.textContent = message;
     status.hidden = false;
-    document.getElementById('settings-save-status').textContent = message;
+    const settingsStatus = document.getElementById('settings-save-status');
+    if (settingsStatus) settingsStatus.textContent = message;
 }
 
 function refreshDashboard() {
@@ -534,7 +563,7 @@ function openPuzzleAction(event, id, action) {
     if (action === 'remove') return openPuzzleRemoveDialog(id);
     if (action === 'suggest') {
         const game = getGameById(id);
-        if (game) openPuzzleSuggestion(game);
+        if (game) location.href = `library/#suggest=${encodeURIComponent(game.id)}`;
     }
 }
 

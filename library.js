@@ -73,7 +73,6 @@ export function openPuzzleSuggestion(game) {
     document.getElementById('suggest-fallback').hidden = true;
     document.getElementById('suggest-email-text').value = '';
     form.closest('details').open = true;
-    document.getElementById('open-library').click();
     document.getElementById('suggest-notes').focus();
 }
 
@@ -90,13 +89,13 @@ export async function loadCatalogue() {
             .sort((a, b) => a.defaultOrder - b.defaultOrder)
             .map(({ id, name, url }) => ({ id, name, url })));
     } catch {
-        document.getElementById('library-warning').textContent =
+        const warning = document.getElementById('library-warning');
+        if (warning) warning.textContent =
             'The latest library is unavailable. Showing built-in puzzles.';
     }
 }
 
 export function initLibrary({ getGames, addGame }) {
-    const dialog = document.getElementById('library-dialog');
     const search = document.getElementById('library-search');
     const category = document.getElementById('library-category');
     const status = document.getElementById('library-status');
@@ -105,7 +104,6 @@ export function initLibrary({ getGames, addGame }) {
     }
 
     let expiryTimer;
-    dialog.addEventListener('close', () => clearTimeout(expiryTimer));
 
     function renderLibrary() {
         clearTimeout(expiryTimer);
@@ -113,7 +111,6 @@ export function initLibrary({ getGames, addGame }) {
         const oldestNew = matches.findLast(card => card.isNew);
         if (oldestNew) {
             expiryTimer = setTimeout(() => {
-                if (!dialog.open) return;
                 const focused = document.activeElement?.closest?.('[data-game-id]');
                 const tag = document.activeElement?.tagName;
                 renderLibrary();
@@ -142,21 +139,19 @@ export function initLibrary({ getGames, addGame }) {
             const meta = element('p', 'library-meta', game.category);
             if (isNew) meta.append(element('span', 'library-new', 'New'));
             header.append(meta);
-            if (!added) {
-                const link = element('a', 'library-link', 'Try it ↗');
-                Object.assign(link, {
-                    href: game.url,
-                    title: game.url,
-                    target: '_blank',
-                    rel: 'noopener noreferrer'
-                });
-                link.setAttribute(
-                    'aria-label',
-                    `Try ${game.name} in a new tab`
-                );
-                header.append(link);
-            }
-            const title = element('h3', 'library-card-title', game.name);
+            const link = element('a', 'library-link', 'Try it ↗');
+            Object.assign(link, {
+                href: game.url,
+                title: game.url,
+                target: '_blank',
+                rel: 'noopener noreferrer'
+            });
+            link.setAttribute(
+                'aria-label',
+                `Try ${game.name} in a new tab`
+            );
+            header.append(link);
+            const title = element('h2', 'library-card-title', game.name);
             card.append(
                 header,
                 title,
@@ -177,7 +172,7 @@ export function initLibrary({ getGames, addGame }) {
                 status.textContent = `${game.name} added to your list.`;
                 button.setAttribute('aria-label', `${game.name} is in your list`);
                 title.tabIndex = -1;
-                if (restoreFocus && dialog.open && button.isConnected &&
+                if (restoreFocus && button.isConnected &&
                     (document.activeElement === button || document.activeElement === document.body)) {
                     title.focus({ preventScroll: true });
                 }
@@ -188,17 +183,8 @@ export function initLibrary({ getGames, addGame }) {
         }
     }
 
-    document.getElementById('open-library').addEventListener('click', () => {
-        renderLibrary();
-        status.textContent = '';
-        dialog.showModal();
-    });
-    document
-        .getElementById('close-library')
-        .addEventListener('click', () => dialog.close());
-    dialog.addEventListener('click', (event) => {
-        if (event.target === dialog) dialog.close();
-    });
+    status.textContent = '';
+    renderLibrary();
     search.addEventListener('input', renderLibrary);
     category.addEventListener('change', renderLibrary);
     document
@@ -236,6 +222,7 @@ export function initLibrary({ getGames, addGame }) {
                 button.disabled = false;
             }
         });
+    return renderLibrary;
 }
 
 function element(tag, className, text = '') {

@@ -37,9 +37,9 @@ Library category choices also come from the catalogue entries, in their first-se
 
 Active and muted puzzle actions share native HTML popovers and event bindings. Tab reaches the actions, Arrow Down enters from the three-dot button, and Escape closes the popover and returns focus without rebuilding the list. Available actions depend on whether the puzzle is opened, muted or already in the library. Dashboard updates, including startup, use `refreshDashboard()`.
 
-The Library opens directly onto search, category filters and puzzles. Its Close button and add confirmation stay visible while the results scroll. For seven days after publication, puzzles appear first with a **New** tag, newest first. Edits preserve the publication time. Adding a puzzle keeps its card in place. Among older puzzles, reopening the Library groups existing entries at the end. The sticky toolbar keeps the full date and boxed visited/total count together below the four controls. The count excludes muted puzzles. Narrow layouts use equal-width toolbar buttons with icons above their labels; settings controls stack on phones. At widths up to 560px, dialogs open as bottom sheets with rounded top corners, scrollable contents and space above the home indicator. The visible viewport keeps sheets above the on-screen keyboard; form actions stay outside the scrolling fields. Desktop dialogs retain their top-aligned presentation.
+Share [the Library](https://thebigdavec.github.io/daily-puzzles/library/) to open search, category filters and puzzles directly. The **My list** link and add confirmation stay visible while the results scroll. Each visitor uses their own browser’s list. For seven days after publication, puzzles appear first with a **New** tag, newest first. Edits preserve the publication time. Adding a puzzle keeps its card in place. Among older puzzles, reopening the Library groups existing entries at the end. The sticky toolbar keeps the full date and boxed visited/total count together below the four controls. The count excludes muted puzzles. Narrow layouts use equal-width toolbar buttons with icons above their labels; settings controls stack on phones. At widths up to 560px, dialogs open as bottom sheets with rounded top corners, scrollable contents and space above the home indicator. The visible viewport keeps sheets above the on-screen keyboard; form actions stay outside the scrolling fields. Desktop dialogs retain their top-aligned presentation.
 
-Add, Settings, Library, Edit, Mute, Remove and link feedback use native `<dialog>` elements. Add uses a real `<form>` with required fields, puzzle actions use `popover` / `popovertarget`, and inputs and selects remain native controls. SortableJS is retained only for dragging the reorder handle; keyboard reordering uses ordinary buttons.
+Add, Settings, Edit, Mute, Remove and link feedback use native `<dialog>` elements. Add uses a real `<form>` with required fields, puzzle actions use `popover` / `popovertarget`, and inputs and selects remain native controls. SortableJS is retained only for dragging the reorder handle; keyboard reordering uses ordinary buttons.
 
 ## Run locally
 
@@ -98,6 +98,7 @@ The page reports either **All reset schedule tests passed** or the failing asser
 | `index.html`                  | Application structure and controls.                                          |
 | `main.css`                    | Dashboard layout, responsive styling, and interaction states.                |
 | `script.js`                   | UI rendering, local persistence, puzzle management, and scheduling.          |
+| `library/index.html`          | Shareable puzzle library page.                                               |
 | `library-games.js`            | Curated catalogue, publisher evidence and review dates.                      |
 | `library.js`                  | Library search, personal-list additions and suggestions.         |
 | `library.css`                 | Responsive library layout.                                                   |
@@ -129,6 +130,6 @@ To rebuild the workflow, run `node backend/workflow.mjs TABLE_ID GMAIL_CREDENTIA
 
 GitHub Pages serves the repository root from `main` at [Daily Puzzles](https://thebigdavec.github.io/daily-puzzles/). There is no build command. Run the checks above, commit the changes and push `main`, then verify the **pages build and deployment** run succeeds for that commit and check the live site.
 
-When changing browser-loaded JavaScript or CSS, update its version query in `index.html` or its importing module so returning browsers load the new files.
+When changing browser-loaded JavaScript or CSS, update its version query in the relevant HTML files or its importing module so returning browsers load the new files.
 
 This repository has no configured formatter or formatter command. Match the existing source style when editing; do not introduce a formatting dependency just for a change.
